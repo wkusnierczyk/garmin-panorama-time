@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<resources>
+    <fonts>
+        <font id="Hours" filename="UbuntuDerivativePanorama-Bold-63.fnt" antialias="true" />
+        <font id="Minutes" filename="UbuntuDerivativePanorama-Regular-63.fnt" antialias="true" />
+        <font id="Name" filename="UbuntuDerivativePanorama-Medium-22.fnt" antialias="true" />
+        <font id="Small" filename="UbuntuDerivativePanorama-Medium-15.fnt" antialias="true" />
+        <font id="Heading" filename="UbuntuMonoDerivativePanorama-Regular-16.fnt" antialias="true" />
+        <font id="Data" filename="UbuntuMonoDerivativePanorama-Regular-15.fnt" antialias="true" />
+    </fonts>
+</resources>

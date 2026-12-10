@@ -1,0 +1,51 @@
+# Development
+
+macOS and Linux. The Connect IQ SDK comes from Garmin's SDK manager; the `Makefile` reads the one
+selected there, or takes `SDK_BIN=/path/to/sdk/bin`. Clone with [Git LFS](https://git-lfs.com)
+installed: the images and the typefaces are LFS objects, and a clone without it builds a face with a
+broken icon.
+
+```sh
+make help                        # every target and variable
+make build                       # PanoramaTime.prg, Lite, for the epix Pro (Gen 2) 47 mm
+make build EDITION=premium DEVICE=fr965
+make run                         # build and load into the simulator
+make test                        # the unit tests, in the simulator; one EDITION at a time
+make sideload                    # build for the watch connected by USB and copy it over
+make export EDITION=premium      # the store bundle, export/PanoramaTimePremium-<version>.iq
+make check                       # every consistency check that needs no SDK
+```
+
+Every build is signed. `DEV_KEY` defaults to `../garmin-keys/developer_key`, beside the checkout; the
+SDK's documentation says how to make one. The key never enters the repository.
+
+## Editions
+
+One source tree builds two apps, each with its own manifest, application id and name.
+
+| | Lite | Premium |
+|:--|:--|:--|
+| Jungles | `monkey.jungle;lite.jungle` | `monkey.jungle;premium.jungle` |
+| Manifest | `manifest.xml` | `manifest-premium.xml` |
+| Adds | | `premium/source`, `premium/resources-base` |
+
+`monkey.jungle` holds what they share and names no manifest, so it does not build alone. Code asks
+`Edition.isPremium()`. `make check-manifests` holds the manifests to their pinned ids, to each other
+and to the one permission the face asks for (`Positioning`), and `make check-lite` proves that Lite's
+release build does not depend on any Premium-only file.
+
+## Layout
+
+| Path | What it is |
+|:--|:--|
+| `design/` | the design record and the browser simulator |
+| `source/` | the face; the arithmetic in `source/utils/`, its tests in `source/tests/` |
+| `premium/` | what only Premium has |
+| `resources/`, `resources-round-*/` | strings, properties, drawables, and the fonts for each screen |
+| `tools/` | the checks and generators `make` runs |
+
+## The design and the simulator
+
+A change to the design changes [`design/DESIGN.md`](../design/DESIGN.md) and
+[`design/demo/panorama.html`](../design/demo/panorama.html) in the same commit, with the version in
+both. The document's values win; where it is silent, the simulator does.
