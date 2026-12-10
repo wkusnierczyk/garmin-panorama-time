@@ -10,4 +10,12 @@
     <string id="AppVersion">Unknown</string>
     <string id="AppCommit">Unknown</string>
 
+    <!-- What stands in a summit's place. The Name font draws the first of each pair and Data the
+         second: their glyphs are in resources/fonts/charsets.json, which make check-fonts
+         holds. -->
+    <string id="NoPlace">No position</string>
+    <string id="NoPlaceHint">needs a GPS fix</string>
+    <string id="NoSummits">No summits</string>
+    <string id="NoSummitsHint">none known here</string>
+
 </resources>

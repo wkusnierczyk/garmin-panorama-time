@@ -1,0 +1,11 @@
+# The capture build, for pictures of the face, and nothing else. Between the other two, as the
+# edition's jungle is always last:
+#
+#   monkeyc -f "monkey.jungle;graphics.jungle;lite.jungle" ...
+#
+# It adds capture/, whose Now.mc answers the clock, the place and the compass from the frame in
+# capture/Frame.mc, and excludes source/Now.mc's (:watch) definitions of the same functions.
+# Closed both ways: without the exclusion, or with capture/ on another build's path, the build
+# stops on a redefinition rather than shipping a fixed clock.
+base.sourcePath = $(base.sourcePath);capture
+base.excludeAnnotations = $(base.excludeAnnotations);watch

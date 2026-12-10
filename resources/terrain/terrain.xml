@@ -1,0 +1,13 @@
+<resources>
+
+    <!-- The simulator's model (design/DESIGN.md section 10), written by make terrain. SYNTHETIC
+         terrain: unchecked coordinates, cones for mountains, invented ridges.
+
+         Elements: latitude and longitude in 1e-5 degrees, height in metres, slope in 1e-4, for
+         the named summits first and then the cones beside them. Tiers and SummitNames go with
+         the named summits. -->
+    <jsonData id="Elements" filename="elements.json"/>
+    <jsonData id="Tiers" filename="tiers.json"/>
+    <jsonData id="SummitNames" filename="names.json"/>
+
+</resources>
