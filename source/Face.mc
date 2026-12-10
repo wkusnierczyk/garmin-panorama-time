@@ -44,6 +44,11 @@ class Face extends WatchUi.WatchFace {
         }
     }
 
+    function use(settings as Settings) as Void {
+        _settings = settings;
+        _haze = new Haze(settings.shade, settings.haze);
+    }
+
     // A change of power is a change of scene: drawn at once, rather than at the next minute.
     function onEnterSleep() as Void {
         _asleep = true;

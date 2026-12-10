@@ -1,0 +1,13 @@
+<properties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="http://developer.garmin.com/downloads/connect-iq/resources.xsd">
+
+    <!-- Premium's settings (design/DESIGN.md section 14.1), which join the marker in
+         resources/properties. A list's value is its index in Options.labels; the defaults are
+         Options.fallback's. make check-settings holds the three together. -->
+    <property id="view" type="number">2</property>
+    <property id="layers" type="number">0</property>
+    <property id="shading" type="number">0</property>
+    <property id="haze" type="number">2</property>
+    <property id="dots" type="boolean">true</property>
+
+</properties>

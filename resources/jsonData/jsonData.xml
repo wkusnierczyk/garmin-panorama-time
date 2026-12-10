@@ -1,0 +1,8 @@
+<resources xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="http://developer.garmin.com/downloads/connect-iq/resources.xsd">
+
+    <!-- The typefaces' licence in full, for the page the About page opens. Written by
+         tools/make-licence.py (make licence) from resources/fonts/UFL-Ubuntu.txt. -->
+    <jsonData id="Licence" filename="licence.json"/>
+
+</resources>

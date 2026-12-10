@@ -392,6 +392,22 @@ The same script that computes the skyline for the service can feed real skylines
 | 1 Hz refresh | on, off | off | no (simulation only) |
 | Screen | 454 AMOLED, 416 AMOLED, 280 MIP | 454 | no |
 
+### 14.1 Settings
+
+What the candidates above became (a working answer, §15). Premium's, in the phone's settings and in the
+watch's own menu alike; Lite is fixed at the defaults, and shows the same rows marked `· Premium`.
+
+| Setting | Name | Values | Default |
+|:--|:--|:--|:--|
+| `view` | Field of view | 40°, 55°, 70°, 90°, 120° | 70° |
+| `layers` | Mountains | filled, ridge lines | filled |
+| `shading` | Distance | paler far away (daylight haze), darker far away (night) | paler |
+| `haze` | Haze | 15, 30, 50, 100, 200 km: the haze distance of §6.2 | 50 km |
+| `dots` | Other summits | off, on | on |
+
+The vertical scale stays auto-fit. *About*, the menu's last row in both editions, has the version, the
+commit it was built from, a warning not to navigate by the mountains, and the typefaces' credit and licence.
+
 ## 15. Open questions
 
 | Item | Status | Notes |
@@ -403,6 +419,7 @@ The same script that computes the skyline for the service can feed real skylines
 | Always-on mode | Working answer | §12.2; to confirm on the watch, worn for a day |
 | MIP | Open | grey ramp collapses depth; line weight or dithering. AMOLED only until then |
 | 12-hour time | Working answer | §4: zero-padded, no AM or PM |
+| Lite and Premium | Working answer | §14.1: one face, its settings Premium's |
 | An old position | Working answer | §12.3: said from 6 hours on, and the skyline still drawn |
 | No heading | Working answer | §12.3: the highest of the skyline; or a direction the wearer sets? |
 | Day and night | Open | switch shading by sunrise and sunset? |

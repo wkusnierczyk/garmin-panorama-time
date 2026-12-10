@@ -30,7 +30,9 @@ One source tree builds two apps, each with its own manifest, application id and 
 | Adds | | `premium/source`, `premium/resources-base` |
 
 `monkey.jungle` holds what they share and names no manifest, so it does not build alone. Code asks
-`Edition.isPremium()`. `make check-manifests` holds the manifests to their pinned ids, to each other
+`Edition.isPremium()`. The settings are Premium's, listed in `source/utils/Options.mc`; `make
+check-settings` holds the design, the watch's menu, the phone's screen and the properties to that list.
+`make check-manifests` holds the manifests to their pinned ids, to each other
 and to the one permission the face asks for (`Positioning`), and `make check-lite` proves that Lite's
 release build does not depend on any Premium-only file.
 

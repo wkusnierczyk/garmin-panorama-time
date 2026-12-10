@@ -18,4 +18,45 @@
     <string id="NoSummits">No summits</string>
     <string id="NoSummitsHint">none known here</string>
 
+    <!-- The settings (design/DESIGN.md section 14.1): each one's name, then its values. Both
+         editions' menus show them; make check-settings holds every list of them together. -->
+    <string id="SettingView">Field of view</string>
+    <string id="View40">40°</string>
+    <string id="View55">55°</string>
+    <string id="View70">70°</string>
+    <string id="View90">90°</string>
+    <string id="View120">120°</string>
+    <string id="SettingLayers">Mountains</string>
+    <string id="Filled">Filled</string>
+    <string id="Ridges">Ridge lines</string>
+    <string id="SettingShading">Distance</string>
+    <string id="Daylight">Paler far away</string>
+    <string id="Night">Darker far away</string>
+    <string id="SettingHaze">Haze</string>
+    <string id="Haze15">15 km</string>
+    <string id="Haze30">30 km</string>
+    <string id="Haze50">50 km</string>
+    <string id="Haze100">100 km</string>
+    <string id="Haze200">200 km</string>
+    <string id="SettingDots">Other summits</string>
+    <string id="Off">Off</string>
+    <string id="On">On</string>
+    <!-- A value in Lite's menu, where the setting is Premium's. -->
+    <string id="PremiumValue">$1$ · Premium</string>
+
+    <!-- The About page. The copyright and the trademark are the typefaces' own words, which make
+         check-licence holds. -->
+    <string id="About">About</string>
+    <string id="AboutSubLabel">Version and credits</string>
+    <string id="AboutVersion">Version</string>
+    <string id="AboutBuild">Build</string>
+    <string id="AboutTerrain">Mountains</string>
+    <string id="AboutTerrainNote">A simplified model, not a survey. Do not navigate by it.</string>
+    <string id="AboutFont">Fonts</string>
+    <string id="AboutFontName">Ubuntu derivative Panorama, Ubuntu Mono derivative Panorama</string>
+    <string id="AboutFontCopyright">Copyright 2011 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0</string>
+    <string id="AboutFontTrademark">Ubuntu and Canonical are registered trademarks of Canonical Ltd.</string>
+    <string id="AboutLicence">Licence</string>
+    <string id="AboutLicenceSelect">Select to read</string>
+
 </resources>

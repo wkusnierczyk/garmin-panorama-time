@@ -12,3 +12,6 @@ read `## X.Y.Z -- YYYY-MM-DD`, which `tools/release-notes.py` parses.
 - The face: the time and the date, the skyline ahead in ten shades of distance, the summit ahead with
   its name, height and distance, the other summits as dots, and a compass. Ridge lines alone in
   always-on. It says when it has no position, or an old one. The skyline is synthetic.
+- Premium's settings, in the phone app and on the watch: field of view, filled mountains or ridge lines,
+  how distance is shaded, the haze, and the other summits' dots. An *About* page in both editions, with
+  the version and the typefaces' licence.
