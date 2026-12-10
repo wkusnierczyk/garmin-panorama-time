@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panorama Time simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0c0e11; --panel:#14181d; --line:#232a32; --fg:#d6dde5; --dim:#8593a1; --accent:#FFB020; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 Ubuntu, system-ui, sans-serif; }
+  main { max-width:1120px; margin:0 auto; padding:28px 20px 48px; }
+  h1 { font-weight:500; font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--dim); margin:0 0 24px; }
+  .top { display:flex; gap:36px; flex-wrap:wrap; align-items:flex-start; }
+  .watch { width:412px; height:412px; border-radius:50%; padding:16px; flex:none;
+    background: radial-gradient(circle at 35% 30%, #4a525b, #1d2227 55%, #0b0d10 100%);
+    box-shadow: 0 10px 40px rgba(0,0,0,.6), inset 0 0 0 2px #2c333b; }
+  .watch canvas { width:380px; height:380px; border-radius:50%; display:block; cursor:ew-resize; touch-action:none; background:#000; }
+  .controls { flex:1; min-width:300px; display:grid; gap:14px; }
+  .group { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; display:grid; gap:10px; }
+  .group h2 { margin:0; font-size:12px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .row { display:grid; grid-template-columns:118px 1fr auto; gap:10px; align-items:center; }
+  .row label { color:var(--dim); }
+  .row output { font-family:"Ubuntu Mono", monospace; min-width:56px; text-align:right; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select, input[type=number], button { background:#0f1317; color:var(--fg); border:1px solid #2c343d; border-radius:6px; padding:5px 8px; font:inherit; }
+  input[type=number] { width:100%; font-family:"Ubuntu Mono", monospace; }
+  button { cursor:pointer; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  .custom { display:grid; grid-template-columns:repeat(3,1fr) auto; gap:8px; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px 18px; color:var(--dim); }
+  .checks label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .readout { font-family:"Ubuntu Mono", monospace; font-size:13px; color:var(--dim); white-space:pre-line; }
+  .readout b { color:var(--fg); font-weight:400; }
+  .strip-wrap { margin-top:28px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .strip-wrap h2 { margin:0 0 10px; font-size:12px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  #strip { width:100%; height:180px; display:block; cursor:crosshair; touch-action:none; border-radius:6px; }
+  .notes { margin-top:24px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .notes section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 18px; color:#b4c0cc; }
+  .notes h3 { margin:0 0 8px; font-weight:500; font-size:15px; color:var(--fg); }
+  .notes ul { margin:0; padding-left:18px; }
+  .notes li { margin:4px 0; }
+  .hint { color:var(--dim); font-size:12px; }
+  @media (max-width:760px){ .notes{grid-template-columns:1fr;} .watch{transform:scale(.85); transform-origin:top left; margin-bottom:-60px;} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Panorama Time <span style="color:var(--dim);font-weight:400">· watch face simulator v0.2</span></h1>
+  <p class="sub">The Alpine skyline you would see from where you stand, facing where the watch's 12 o'clock points. The peak nearest the centre line is named, with its height.</p>
+
+  <div class="top">
+    <div class="watch"><canvas id="face" width="454" height="454" aria-label="Watch face"></canvas></div>
+
+    <div class="controls">
+      <div class="group">
+        <h2>Location</h2>
+        <div class="row"><label for="loc">Preset</label><select id="loc"></select><span></span></div>
+        <div class="custom">
+          <input id="lat" type="number" step="0.0001" title="Latitude">
+          <input id="lon" type="number" step="0.0001" title="Longitude">
+          <input id="elev" type="number" step="1" title="Eye height, m">
+          <button id="apply">Apply</button>
+        </div>
+        <div class="hint">Latitude · longitude · eye height (m). Drag the face, or click the strip below, to turn.</div>
+      </div>
+
+      <div class="group">
+        <h2>Orientation and view</h2>
+        <div class="row"><label for="hdg">Heading</label><input id="hdg" type="range" min="0" max="359.5" step="0.5"><output id="hdgOut"></output></div>
+        <div class="row"><label for="fov">Field of view</label><input id="fov" type="range" min="30" max="120" step="1" value="70"><output id="fovOut"></output></div>
+        <div class="row"><label for="exag">Vertical scale</label><input id="exag" type="range" min="1" max="10" step="0.1" value="4"><output id="exagOut"></output></div>
+        <div class="row"><label for="shade">Depth shading</label>
+          <select id="shade">
+            <option value="day">Distant paler (daylight haze)</option>
+            <option value="night">Distant darker (fades into black sky)</option>
+          </select><span></span></div>
+        <div class="row"><label for="fillMode">Layers</label>
+          <select id="fillMode">
+            <option value="fill">Filled</option>
+            <option value="lines">Ridge lines only</option>
+          </select><span></span></div>
+        <div class="row"><label for="haze">Haze distance</label><input id="haze" type="range" min="15" max="200" step="1" value="50"><output id="hazeOut"></output></div>
+        <div class="checks">
+          <label><input id="autoV" type="checkbox" checked> Auto-fit height</label>
+          <label><input id="dots" type="checkbox" checked> Other summits as dots</label>
+          <label><input id="cadence" type="checkbox"> 1 Hz refresh (as on device)</label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="sweep">Turn slowly</button>
+          <span class="hint">Arrow keys ±1°, Shift ±10°</span>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Display</h2>
+        <div class="row"><label for="disp">Screen</label>
+          <select id="disp">
+            <option value="454">454 px AMOLED (epix 2 Pro 51 mm)</option>
+            <option value="416">416 px AMOLED (epix 2 Pro 47 mm)</option>
+            <option value="280">280 px MIP, 64 colours (fenix 7X)</option>
+          </select><span></span></div>
+        <div class="readout" id="readout"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="strip-wrap">
+    <h2>Full 360° skyline from this location · the face shows the highlighted window</h2>
+    <canvas id="strip"></canvas>
+  </div>
+
+  <div class="notes">
+    <section>
+      <h3>How the skyline is computed</h3>
+      <ul>
+        <li><b>Not real terrain.</b> About 80 named summits, with coordinates and heights written from general knowledge and not checked against a map. Each is modelled as a cone, plus randomly placed sub-summits (fixed per peak) so the ranges get ridges rather than spikes. The ridge shape between summits is made up.</li>
+        <li>For every 0.1° of azimuth, the highest elevation angle wins, after earth curvature and refraction (k = 0.13). A summit is named only if nothing in front hides it.</li>
+        <li><b>Depth shading.</b> The terrain is split into 10 distance bands (0–6, 6–12, 12–20, 20–30, 30–45, 45–65, 65–90, 90–125, 125–170 and 170+ km), drawn back to front so nearer ranges hide farther ones. Each band's colour is blended toward the sky by aerial perspective, t = 1 − e<sup>−d/L</sup>, where L is the haze distance: by day, distant ranges turn paler; at night they fade into black. Ridges above 2600 m are drawn as snow.</li>
+        <li>Real panoramas are flat: the Glarus Alps from Zumikon rise about 3°. The height is stretched (readout shows by how much) so the face reads at a glance.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>What the device changes (to verify before building)</h3>
+      <ul>
+        <li><b>Refresh.</b> A watch face redraws at most once a second after a wrist gesture, once a minute otherwise. On the watch it's a snapshot of where you faced when you raised your wrist, not a smooth pan. Tick "1 Hz refresh" to feel it.</li>
+        <li><b>Heading.</b> The compass has to be read from a watch face, and it may be stale or unavailable in low-power mode. If it isn't usable, a glance or widget fallback can rotate live.</li>
+        <li><b>Location.</b> A watch face can't start GPS; it can use the last known position.</li>
+        <li><b>Terrain.</b> Either this same peak-cone model on the device (cheap, approximate), or a 360° skyline from a real elevation model computed off-watch and fetched by a background request when you've moved more than about 1 km.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+const R_EARTH = 6371000, K_REFR = 0.13, REFF = R_EARTH/(1-K_REFR);
+const BASE = 450;      // Swiss Plateau floor, m
+const SNOW = 2600;     // ridge drawn white above this, m
+const N = 3600;        // azimuth samples (0.1°)
+// distance bands, m: [from, to, representative distance]
+const BANDS = [[0,6e3],[6e3,12e3],[12e3,20e3],[20e3,30e3],[30e3,45e3],[45e3,65e3],[65e3,90e3],[90e3,125e3],[125e3,170e3],[170e3,3e5]]
+  .map(([a,b]) => [a, b, Math.sqrt(Math.max(a,3e3)*Math.min(b,2.2e5))]);
+
+// [name, lat, lon, elevation m, tier]  tier 1 = major, 2 = notable, 3 = local hill
+const PEAKS = [
+  ['Finsteraarhorn',46.5372,8.1260,4274,1],['Aletschhorn',46.4651,7.9935,4193,2],['Jungfrau',46.5367,7.9626,4158,1],
+  ['Mönch',46.5585,7.9973,4107,1],['Eiger',46.5775,8.0052,3967,1],['Schreckhorn',46.5895,8.1183,4078,1],
+  ['Lauteraarhorn',46.5833,8.1283,4042,2],['Gross Fiescherhorn',46.5515,8.0612,4049,2],['Wetterhorn',46.6369,8.1167,3692,1],
+  ['Blüemlisalp',46.4914,7.7697,3661,2],['Titlis',46.7725,8.4378,3238,1],['Dammastock',46.6436,8.4205,3630,1],
+  ['Sustenhorn',46.6986,8.4547,3503,2],['Galenstock',46.6143,8.4183,3586,2],['Brienzer Rothorn',46.7873,8.0466,2350,2],
+  ['Hohgant',46.7883,7.9083,2197,2],['Schrattenfluh',46.8417,7.9372,2092,2],['Napf',47.0053,7.9400,1408,3],
+  ['Niesen',46.6451,7.6514,2362,2],['Stockhorn',46.6939,7.5389,2190,2],
+  ['Pilatus',46.9786,8.2486,2128,1],['Rigi',47.0565,8.4851,1798,1],['Stanserhorn',46.9292,8.3400,1898,2],
+  ['Brisen',46.8949,8.4617,2404,2],['Uri Rotstock',46.8717,8.5342,2928,1],['Gross Spannort',46.7856,8.5039,3198,2],
+  ['Bristen',46.7553,8.6806,3073,1],['Gross Windgällen',46.7911,8.7303,3187,2],['Gross Ruchen',46.8197,8.7697,3138,2],
+  ['Oberalpstock',46.7258,8.7783,3328,1],['Schärhorn',46.8292,8.8228,3294,2],['Clariden',46.8378,8.8619,3267,1],
+  ['Tödi',46.8114,8.9150,3614,1],['Bifertenstock',46.7950,8.9533,3421,2],['Selbsanft',46.8500,8.9933,3029,2],
+  ['Hausstock',46.8775,9.0475,3158,1],['Ruchi',46.8656,9.0711,3107,2],['Vorab',46.8794,9.1700,3028,2],
+  ['Piz Segnas',46.9017,9.2286,3099,2],['Piz Sardona',46.9167,9.2531,3056,2],['Ringelspitz',46.8889,9.3242,3247,1],
+  ['Pizol',46.9558,9.3925,2844,1],['Gross Kärpf',46.9264,9.0533,2794,2],['Glärnisch',46.9990,8.9950,2914,1],
+  ['Vorder Glärnisch',47.0242,9.0258,2327,2],['Ortstock',46.9192,8.9667,2717,2],['Bös Fulen',46.9567,8.9517,2802,2],
+  ['Rautispitz',47.0794,9.0108,2283,2],['Mürtschenstock',47.0861,9.1561,2441,1],['Spitzmeilen',47.0186,9.2483,2501,2],
+  ['Grosser Mythen',47.0289,8.6817,1898,1],['Fronalpstock',46.9686,8.6378,1921,2],['Rophaien',46.9381,8.6219,2078,2],
+  ['Druesberg',47.0336,8.8603,2282,2],['Fluebrig',47.0975,8.9139,2093,2],['Grosser Aubrig',47.1308,8.8956,1695,3],
+  ['Speer',47.1906,9.1319,1950,2],['Mattstock',47.1511,9.1617,1936,3],['Selun',47.1530,9.2070,2205,3],
+  ['Hinterrugg',47.1514,9.2564,2306,2],['Säntis',47.2494,9.3433,2502,1],['Altmann',47.2375,9.3700,2436,2],
+  ['Hoher Kasten',47.2836,9.4856,1795,3],['Kronberg',47.2894,9.3133,1663,3],['Etzel',47.1700,8.7600,1098,3],
+  ['Wildspitz',47.0839,8.5683,1580,2],['Schesaplana',47.0540,9.7082,2964,2],['Falknis',47.0386,9.5550,2562,3],
+  ['Piz Linard',46.7989,10.0697,3410,2],['Zugspitze',47.4211,10.9853,2962,2],
+  ['Uetliberg',47.3496,8.4917,870,3],['Albis',47.2817,8.5244,915,3],['Pfannenstiel',47.2864,8.6747,853,3],
+  ['Bachtel',47.2881,8.8858,1115,3],['Hörnli',47.3711,8.9417,1133,3],['Schnebelhorn',47.3794,8.9900,1292,3],
+  ['Lägern',47.4817,8.3800,859,3],['Feldberg',47.8738,8.0044,1493,2],['Belchen',47.8222,7.8333,1414,3],
+  ['Hohentwiel',47.7650,8.8172,686,3],['Chasseral',47.1336,7.0592,1607,2],['Weissenstein',47.2492,7.5203,1395,3],
+];
+
+const PRESETS = [
+  {name:'Zumikon', lat:47.3310, lon:8.6240, h:660, hdg:150},
+  {name:'Fehraltorf', lat:47.3880, lon:8.7520, h:535, hdg:160},
+  {name:'Zürich, Bürkliplatz', lat:47.3667, lon:8.5413, h:412, hdg:150},
+  {name:'Uetliberg tower', lat:47.3496, lon:8.4917, h:900, hdg:160},
+  {name:'Pfannenstiel tower', lat:47.2864, lon:8.6747, h:880, hdg:150},
+  {name:'Bachtel tower', lat:47.2881, lon:8.8858, h:1150, hdg:165},
+  {name:'Rigi Kulm', lat:47.0565, lon:8.4851, h:1800, hdg:170},
+  {name:'Pilatus', lat:46.9786, lon:8.2486, h:2130, hdg:150},
+  {name:'Säntis', lat:47.2494, lon:9.3433, h:2505, hdg:220},
+];
+
+// ---------- terrain elements ----------
+function rng(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function hash(s){ let h=2166136261; for(const ch of s){ h^=ch.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+function slopeFor(h){ return h>2500 ? 0.5 : h>1500 ? 0.4 : 0.13; }
+
+const ELEMENTS = [];
+for (const [name,lat,lon,h,tier] of PEAKS){
+  const s = slopeFor(h);
+  ELEMENTS.push({name,lat,lon,h,tier,s,real:true,dome:h<1500});
+  if (h > 1400){
+    const r = rng(hash(name)), n = h>2500 ? 4 : 3;
+    for (let i=0;i<n;i++){
+      const a = r()*2*Math.PI, dist = 500 + r()*1800, dh = 100 + r()*(h>2500 ? 450 : 250);
+      ELEMENTS.push({lat: lat + dist*Math.cos(a)/111320, lon: lon + dist*Math.sin(a)/(111320*Math.cos(lat*D2R)),
+                     h: h-dh, s: s*(0.9+r()*0.3), real:false});
+    }
+  }
+}
+
+function bd(lat1,lon1,lat2,lon2){
+  const p1=lat1*D2R, p2=lat2*D2R, dl=(lon2-lon1)*D2R, dp=p2-p1;
+  const a=Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  const d=2*R_EARTH*Math.asin(Math.sqrt(a));
+  const y=Math.sin(dl)*Math.cos(p2), x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+  return {d, b:(Math.atan2(y,x)*R2D+360)%360};
+}
+const norm = a => ((a%360)+360)%360;
+const idx = th => Math.round(norm(th)*10) % N;
+
+// ---------- skyline model ----------
+let model = null;
+function compute(obs){
+  const baseAng = obs.h > BASE+1 ? -Math.sqrt(2*(obs.h-BASE)/REFF)*R2D : 0;
+  const sky = new Float32Array(N).fill(baseAng);
+  const band = BANDS.map((_,k) => ({a:new Float32Array(N).fill(k===0 ? baseAng : -90), h:new Float32Array(N)}));
+  for (const e of ELEMENTS){
+    const {d,b} = bd(obs.lat,obs.lon,e.lat,e.lon);
+    if (d < 300 || d > 260000) continue;
+    const rx = (e.h-BASE)/e.s; if (rx <= 0) continue;
+    const half = rx >= d ? 89 : Math.asin(rx/d)*R2D;
+    let k = 0; while (k < BANDS.length-1 && d >= BANDS[k][1]) k++;
+    const B = band[k];
+    const i0 = Math.floor((b-half)*10), i1 = Math.ceil((b+half)*10);
+    for (let i=i0;i<=i1;i++){
+      const del = (i/10 - b)*D2R;
+      const a = d*Math.cos(del); if (a < 100) continue;
+      const xo = Math.abs(d*Math.sin(del));
+      const h = e.dome ? BASE + (e.h-BASE)*Math.pow(Math.max(0, 1-(xo/rx)**2), 1.5) : e.h - e.s*xo;
+      if (h <= BASE) continue;
+      const ang = Math.atan2(h - a*a/(2*REFF) - obs.h, a)*R2D;
+      const j = ((i%N)+N)%N;
+      if (ang > sky[j]) sky[j] = ang;
+      if (ang > B.a[j]) { B.a[j] = ang; B.h[j] = h; }
+    }
+  }
+  const vis = [];
+  for (const e of ELEMENTS){
+    if (!e.real) continue;
+    const {d,b} = bd(obs.lat,obs.lon,e.lat,e.lon);
+    if (d < 300 || d > 260000) continue;
+    const ang = Math.atan2(e.h - d*d/(2*REFF) - obs.h, d)*R2D;
+    if (ang >= sky[idx(b)] - 0.03) vis.push({...e, d, b, ang});
+  }
+  let aMin = Infinity, aMax = -Infinity;
+  for (let j=0;j<N;j++){ if (sky[j]<aMin) aMin=sky[j]; if (sky[j]>aMax) aMax=sky[j]; }
+  model = {obs, sky, band, vis, aBase: aMin-0.05, aMax};
+}
+
+// ---------- state ----------
+const state = { heading:150, fov:70, exag:4, autoV:true, dots:true, cadence:false, sweep:false, size:454,
+                shade:'day', fillMode:'fill', haze:50 };
+const face = document.getElementById('face'), fctx = face.getContext('2d');
+const strip = document.getElementById('strip'), sctx = strip.getContext('2d');
+const $ = id => document.getElementById(id);
+
+function snap(hex){
+  const v=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)).map(c=>Math.round(c/85)*85);
+  return '#'+v.map(c=>c.toString(16).padStart(2,'0')).join('');
+}
+const W16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const W8 = {0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'};
+const DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const MONS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+// aerial perspective: t = 0 at the viewer, -> 1 far away
+const PALETTE = {
+  day:   {fillNear:[16,21,26],  fillFar:[104,124,146], lineNear:[70,82,94],    lineFar:[205,218,232], snowNear:[255,255,255], snowFar:[236,243,250]},
+  night: {fillNear:[66,78,92],  fillFar:[10,13,17],    lineNear:[205,218,232], lineFar:[52,64,78],    snowNear:[255,255,255], snowFar:[110,124,140]},
+};
+// MIP: terrain greys snap to the palette's grey ramp (00, 55, AA, FF), never to a tint
+function snapGrey(hex){ const v=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)); const g=Math.round((v[0]+v[1]+v[2])/3/85)*85; return '#'+g.toString(16).padStart(2,'0').repeat(3); }
+const lerp3 = (a,b,t) => a.map((v,i) => Math.round(v+(b[i]-v)*t));
+const hex3 = c => '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+function bandColors(k){
+  const P = PALETTE[state.shade], t = 1 - Math.exp(-BANDS[k][2]/(state.haze*1000));
+  return {fill:hex3(lerp3(P.fillNear,P.fillFar,t)), line:hex3(lerp3(P.lineNear,P.lineFar,t)), snow:hex3(lerp3(P.snowNear,P.snowFar,t)), t};
+}
+
+function signedDiff(a,b){ return ((a-b+540)%360)-180; }
+
+function pickPeak(){
+  let best=null, bestScore=Infinity;
+  const win = state.fov*0.09, wide = state.fov*0.25;
+  for (const v of model.vis){
+    if (v.tier > 2) continue;
+    const dl = Math.abs(signedDiff(v.b, state.heading));
+    const score = dl + (v.tier-1)*1.0;
+    if (dl <= win && score < bestScore){ best=v; bestScore=score; }
+  }
+  if (best) return best;
+  for (const v of model.vis){
+    const dl = Math.abs(signedDiff(v.b, state.heading));
+    const score = dl + (v.tier-1)*1.5;
+    if (dl <= wide && score < bestScore){ best=v; bestScore=score; }
+  }
+  return best;
+}
+
+function drawBands(c, W, xToTheta, Y, yBase, mip, scaleW){
+  const filled = state.fillMode === 'fill';
+  for (let k=BANDS.length-1; k>=0; k--){
+    const B = model.band[k], col = bandColors(k);
+    const ys = new Float32Array(W+1), hs = new Float32Array(W+1);
+    let any = false;
+    for (let x=0;x<=W;x++){ const j=idx(xToTheta(x)); ys[x]=Math.min(yBase, Y(B.a[j])); hs[x]=B.h[j]; if (ys[x] < yBase-0.5) any = true; }
+    if (!any) continue;
+    c.beginPath(); c.moveTo(0,yBase);
+    for (let x=0;x<=W;x++) c.lineTo(x,ys[x]);
+    c.lineTo(W,yBase); c.closePath();
+    c.fillStyle = filled ? (mip ? snapGrey(col.fill) : col.fill) : '#000'; c.fill();
+    const pN = new Path2D(), pS = new Path2D();
+    for (let x=0;x<W;x++){
+      if (ys[x] >= yBase-0.5 && ys[x+1] >= yBase-0.5) continue;
+      const p = Math.max(hs[x],hs[x+1]) > SNOW ? pS : pN;
+      p.moveTo(x,ys[x]); p.lineTo(x+1,ys[x+1]);
+    }
+    c.lineCap='round'; c.lineJoin='round';
+    c.lineWidth = Math.max(1, (filled ? 0.0026 : 0.0034)*scaleW*(1.25-0.5*col.t));
+    c.strokeStyle = mip ? snapGrey(col.line) : col.line; c.stroke(pN);
+    c.strokeStyle = mip ? snapGrey(col.snow) : col.snow; c.stroke(pS);
+  }
+}
+
+function renderFace(now){
+  const S = state.size, mip = S===280;
+  if (face.width!==S){ face.width=S; face.height=S; face.style.imageRendering = mip ? 'pixelated' : 'auto'; }
+  const c = fctx, col = h => mip ? snap(h) : h;
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,S,S);
+  c.save(); c.beginPath(); c.arc(S/2,S/2,S/2,0,2*Math.PI); c.clip();
+  c.fillStyle='#000'; c.fillRect(0,0,S,S);
+
+  const ppd = S/state.fov, yBase = 0.715*S, yTop = 0.505*S;
+  const vpx = state.autoV ? (yBase-yTop)/(model.aMax-model.aBase) : state.exag*ppd;
+  model.vpx = vpx; model.ppd = ppd;
+  const Y = a => Math.max(yTop-0.035*S, yBase-(a-model.aBase)*vpx);
+  const xToTheta = x => state.heading + (x-S/2)/ppd;
+
+  drawBands(c, S, xToTheta, Y, yBase, mip, S);
+
+  // horizon
+  c.strokeStyle=col('#2A3038'); c.lineWidth=1; c.beginPath(); c.moveTo(0,yBase+0.5); c.lineTo(S,yBase+0.5); c.stroke();
+
+  // compass ribbon
+  const half = state.fov/2;
+  for (let d=Math.ceil((state.heading-half)/5)*5; d<=state.heading+half; d+=5){
+    const x = S/2 + (d-state.heading)*ppd, dn = norm(d);
+    const major = dn%45===0, ten = dn%10===0;
+    const len = major ? 0.03*S : ten ? 0.02*S : 0.011*S;
+    c.strokeStyle = col(major ? '#8A939C' : '#4A5058'); c.lineWidth = Math.max(1, 0.0033*S);
+    c.beginPath(); c.moveTo(x, yBase+0.012*S); c.lineTo(x, yBase+0.012*S+len); c.stroke();
+    if (major){
+      c.font = `500 ${0.042*S}px Ubuntu`; c.textAlign='center'; c.textBaseline='alphabetic';
+      c.fillStyle = col(dn===0 ? '#FF5A4E' : '#8A939C');
+      c.fillText(W8[dn], x, 0.808*S);
+    }
+  }
+  // caret
+  c.fillStyle=col('#FFFFFF'); c.beginPath();
+  c.moveTo(S/2, yBase+0.006*S); c.lineTo(S/2-0.016*S, yBase+0.034*S); c.lineTo(S/2+0.016*S, yBase+0.034*S); c.closePath();
+  c.strokeStyle='#000'; c.lineWidth=Math.max(1,0.004*S); c.stroke(); c.fill();
+  // heading readout
+  c.font = `400 ${0.046*S}px "Ubuntu Mono"`; c.textAlign='center';
+  c.fillStyle = col('#C9D3DC');
+  c.fillText(`${W16[Math.round(norm(state.heading)/22.5)%16]} ${String(Math.round(norm(state.heading))%360).padStart(3,'0')}°`, S/2, 0.878*S);
+
+  // other summits
+  const sel = pickPeak();
+  if (state.dots){
+    c.fillStyle = col('#7C8792');
+    for (const v of model.vis){
+      if (v===sel || v.tier>2) continue;
+      const dl = signedDiff(v.b, state.heading); if (Math.abs(dl) > half) continue;
+      const x = S/2 + dl*ppd, y = Y(v.ang) - 0.016*S;
+      c.beginPath(); c.arc(x, y, Math.max(1, 0.0045*S), 0, 2*Math.PI); c.fill();
+    }
+  }
+
+  // selected peak label
+  if (sel){
+    const dl = signedDiff(sel.b, state.heading);
+    const sx = S/2 + dl*ppd, sy = Y(sel.ang);
+    const nameY = 0.432*S, dataY = 0.48*S;
+    const nameFont = `500 ${0.062*S}px Ubuntu`, dataFont = `400 ${0.041*S}px "Ubuntu Mono"`;
+    const data = `${sel.h} m · ${sel.d<10000 ? (sel.d/1000).toFixed(1) : Math.round(sel.d/1000)} km`;
+    c.font = nameFont; const nw = c.measureText(sel.name).width;
+    c.font = dataFont; const dw = c.measureText(data).width;
+    const lw = Math.max(nw,dw);
+    const hw = Math.sqrt((S/2)**2 - (0.39*S - S/2)**2);
+    const lx = Math.min(Math.max(sx, S/2-hw+lw/2+0.03*S), S/2+hw-lw/2-0.03*S);
+    // leader
+    const y0 = dataY + 0.02*S, y1 = sy - 0.022*S;
+    if (y1 > y0){
+      c.setLineDash([Math.max(1,0.005*S), Math.max(2,0.008*S)]);
+      c.strokeStyle = col('#6E7882'); c.lineWidth = Math.max(1, 0.003*S);
+      c.beginPath(); c.moveTo(lx, y0); c.lineTo(sx, y1); c.stroke(); c.setLineDash([]);
+    }
+    c.textAlign='center';
+    c.font = nameFont; c.fillStyle = col('#FFFFFF'); c.fillText(sel.name, lx, nameY);
+    c.font = dataFont; c.fillStyle = col('#FFB020'); c.fillText(data, lx, dataY);
+    // summit marker
+    c.beginPath(); c.arc(sx, sy, Math.max(2, 0.0095*S), 0, 2*Math.PI);
+    c.fillStyle = col('#FFB020'); c.strokeStyle='#000'; c.lineWidth=Math.max(1,0.0035*S); c.fill(); c.stroke();
+  }
+  model.sel = sel;
+
+  // time with fixed digit cells
+  const fs = 0.175*S, fB = `700 ${fs}px Ubuntu`, fR = `400 ${fs}px Ubuntu`, digits='0123456789'.split('');
+  c.font = fB; const cb = Math.max(...digits.map(d=>c.measureText(d).width));
+  c.font = fR; const cr = Math.max(...digits.map(d=>c.measureText(d).width)); const cw = c.measureText(':').width*1.15;
+  const hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+  let x = S/2 - (2*cb+cw+2*cr)/2; const ty = 0.27*S;
+  c.textAlign='center'; c.textBaseline='alphabetic';
+  c.font = fB; c.fillStyle = col('#FFFFFF'); for (const d of hh){ c.fillText(d, x+cb/2, ty); x+=cb; }
+  c.font = fR; c.fillStyle = col('#58626D'); c.fillText(':', x+cw/2, ty-fs*0.05); x+=cw;
+  c.fillStyle = col('#A3B9CF'); for (const d of mm){ c.fillText(d, x+cr/2, ty); x+=cr; }
+  // date
+  c.font = `500 ${0.04*S}px Ubuntu`; c.fillStyle = col('#7C8792');
+  try { c.letterSpacing = `${0.004*S}px`; } catch(e){}
+  c.fillText(`${DAYS[now.getDay()]} ${now.getDate()} ${MONS[now.getMonth()]}`, S/2, 0.335*S);
+  try { c.letterSpacing = '0px'; } catch(e){}
+
+  c.restore();
+}
+
+function renderStrip(){
+  const r = strip.getBoundingClientRect(), dpr = window.devicePixelRatio||1;
+  const W = Math.max(10, Math.round(r.width*dpr)), H = Math.round(r.height*dpr);
+  if (strip.width!==W || strip.height!==H){ strip.width=W; strip.height=H; }
+  const c = sctx; c.setTransform(1,0,0,1,0,0);
+  c.fillStyle='#000'; c.fillRect(0,0,W,H);
+  const yBase = H-24*dpr, yTop = 58*dpr;
+  const vpx = (yBase-yTop)/(model.aMax-model.aBase);
+  const Y = a => yBase-(a-model.aBase)*vpx;
+  drawBands(c, W, x => x/W*360, Y, yBase, false, 300*dpr);
+  // window
+  const x0 = norm(state.heading-state.fov/2)/360*W, wpx = state.fov/360*W;
+  c.fillStyle='rgba(255,176,32,0.08)'; c.strokeStyle='rgba(255,176,32,0.55)'; c.lineWidth=dpr;
+  const rects = x0+wpx > W ? [[x0,W-x0],[0,x0+wpx-W]] : [[x0,wpx]];
+  for (const [rx,rw] of rects){ c.fillRect(rx,0,rw,yBase); c.strokeRect(rx+0.5,0.5,rw-1,yBase-1); }
+  const cx = norm(state.heading)/360*W;
+  c.strokeStyle='rgba(255,176,32,0.9)'; c.beginPath(); c.moveTo(cx,0); c.lineTo(cx,yBase); c.stroke();
+  // axis
+  c.strokeStyle='#2A3038'; c.beginPath(); c.moveTo(0,yBase+0.5); c.lineTo(W,yBase+0.5); c.stroke();
+  c.font = `${11*dpr}px "Ubuntu Mono"`; c.textAlign='center'; c.textBaseline='alphabetic';
+  for (let d=0; d<360; d+=10){
+    const x = d/360*W, major = d%45===0;
+    c.strokeStyle = major ? '#8A939C' : '#3A4048';
+    c.beginPath(); c.moveTo(x, yBase+2*dpr); c.lineTo(x, yBase+(major?8:4)*dpr); c.stroke();
+  }
+  for (const d of [0,45,90,135,180,225,270,315]){ c.fillStyle = d===0 ? '#FF5A4E' : '#8A939C'; c.fillText(W8[d], d/360*W, H-4*dpr); }
+  // labels
+  const vis = model.vis.filter(v => v.tier===1).sort((a,b)=>a.b-b.b);
+  const lastX = [-1e9,-1e9,-1e9,-1e9];
+  c.font = `${11*dpr}px Ubuntu`;
+  for (const v of vis){
+    const x = v.b/360*W, w = c.measureText(v.name).width;
+    let row = lastX.findIndex(lx => x-w/2 > lx+6*dpr); if (row<0) continue;
+    lastX[row] = x+w/2;
+    const ys = Y(v.ang), ly = Math.min(ys-6*dpr, yTop-6*dpr) - row*13*dpr;
+    c.strokeStyle='rgba(124,135,146,0.45)'; c.beginPath(); c.moveTo(x, ly+3*dpr); c.lineTo(x, ys-2*dpr); c.stroke();
+    c.fillStyle = v===model.sel ? '#FFB020' : '#AEB9C4'; c.fillText(v.name, x, ly);
+  }
+}
+
+function updateReadout(){
+  const o = model.obs, s = model.sel;
+  const ex = model.vpx/model.ppd;
+  let txt = `<b>${o.name}</b>  ${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}  eye ${o.h} m\n`;
+  txt += `Named summits visible: <b>${model.vis.length}</b>   height stretch ×${ex.toFixed(1)}\n`;
+  txt += s ? `Centre: <b>${s.name}</b> ${s.h} m, ${(s.d/1000).toFixed(1)} km, bearing ${s.b.toFixed(1)}°, ${s.ang>=0?'+':''}${s.ang.toFixed(2)}° above eye level`
+           : `Centre: no named summit within ±${(state.fov*0.25).toFixed(0)}°`;
+  $('readout').innerHTML = txt;
+  $('hdgOut').textContent = `${Math.round(norm(state.heading))}°`;
+  $('fovOut').textContent = `${state.fov}°`;
+  $('exagOut').textContent = state.autoV ? 'auto' : `×${state.exag.toFixed(1)}`;
+  $('hazeOut').textContent = `${state.haze} km`;
+  if (document.activeElement !== $('hdg')) $('hdg').value = norm(state.heading);
+}
+
+// ---------- loop ----------
+let dirty = true, lastSec = -1, lastT = performance.now(), pendingFace = true;
+function frame(t){
+  const dt = (t-lastT)/1000; lastT = t;
+  if (state.sweep){ state.heading = norm(state.heading + dt*6); dirty = true; }
+  const now = new Date(), sec = Math.floor(now.getTime()/1000);
+  const tick = sec !== lastSec;
+  if (dirty) pendingFace = true;
+  if ((pendingFace && (!state.cadence || tick)) || (tick && now.getSeconds()===0)){
+    renderFace(now); pendingFace = false; updateReadout();
+  }
+  if (tick) lastSec = sec;
+  if (dirty){ renderStrip(); dirty = false; }
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI ----------
+const sel = $('loc');
+PRESETS.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=p.name; sel.appendChild(o); });
+{ const o=document.createElement('option'); o.value='custom'; o.textContent='Custom'; sel.appendChild(o); }
+function setLocation(p, hdg){
+  compute({name:p.name, lat:p.lat, lon:p.lon, h:p.h});
+  $('lat').value=p.lat; $('lon').value=p.lon; $('elev').value=p.h;
+  if (hdg!==undefined) state.heading = hdg;
+  dirty = true;
+}
+sel.onchange = () => { if (sel.value==='custom') return; const p=PRESETS[+sel.value]; setLocation(p, p.hdg); };
+$('apply').onclick = () => {
+  const lat=parseFloat($('lat').value), lon=parseFloat($('lon').value), h=parseFloat($('elev').value);
+  if ([lat,lon,h].some(Number.isNaN)) return;
+  sel.value='custom'; setLocation({name:'Custom', lat, lon, h});
+};
+$('hdg').oninput = e => { state.heading = +e.target.value; dirty = true; };
+$('fov').oninput = e => { state.fov = +e.target.value; dirty = true; };
+$('exag').oninput = e => { state.exag = +e.target.value; state.autoV = false; $('autoV').checked = false; dirty = true; };
+$('autoV').onchange = e => { state.autoV = e.target.checked; dirty = true; };
+$('dots').onchange = e => { state.dots = e.target.checked; dirty = true; };
+$('cadence').onchange = e => { state.cadence = e.target.checked; dirty = true; };
+$('shade').onchange = e => { state.shade = e.target.value; dirty = true; };
+$('fillMode').onchange = e => { state.fillMode = e.target.value; dirty = true; };
+$('haze').oninput = e => { state.haze = +e.target.value; dirty = true; };
+$('disp').onchange = e => { state.size = +e.target.value; dirty = true; };
+$('sweep').onclick = e => { state.sweep = !state.sweep; e.target.classList.toggle('on', state.sweep); e.target.textContent = state.sweep ? 'Stop turning' : 'Turn slowly'; };
+
+let drag = null;
+face.addEventListener('pointerdown', e => { drag = {x:e.clientX, h:state.heading}; face.setPointerCapture(e.pointerId); });
+face.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const w = face.getBoundingClientRect().width;
+  state.heading = norm(drag.h - (e.clientX-drag.x)*state.fov/w); dirty = true;
+});
+face.addEventListener('pointerup', () => drag = null);
+face.addEventListener('pointercancel', () => drag = null);
+
+function stripSet(e){ const r=strip.getBoundingClientRect(); state.heading = norm((e.clientX-r.left)/r.width*360); dirty = true; }
+let sdrag = false;
+strip.addEventListener('pointerdown', e => { sdrag = true; strip.setPointerCapture(e.pointerId); stripSet(e); });
+strip.addEventListener('pointermove', e => { if (sdrag) stripSet(e); });
+strip.addEventListener('pointerup', () => sdrag = false);
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName==='INPUT' && e.target.type!=='range' && e.target.type!=='checkbox') return;
+  if (e.key==='ArrowLeft' || e.key==='ArrowRight'){
+    state.heading = norm(state.heading + (e.key==='ArrowRight'?1:-1)*(e.shiftKey?10:1)); dirty = true; e.preventDefault();
+  }
+});
+window.addEventListener('resize', () => dirty = true);
+
+setLocation(PRESETS[0], PRESETS[0].hdg);
+if (document.fonts && document.fonts.load){
+  Promise.all(['700 40px Ubuntu','500 20px Ubuntu','400 20px Ubuntu','400 20px "Ubuntu Mono"'].map(f=>document.fonts.load(f)))
+    .catch(()=>{}).then(()=>{ dirty = true; });
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
