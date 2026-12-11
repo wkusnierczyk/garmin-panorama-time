@@ -52,17 +52,18 @@ the watch is awake. They answer what only a watch can
 | `fix`, `age` | the last known position, its quality (1 is *last known*) and its age |
 | `height` | the fix's, and the barometer's now |
 | `update` | milliseconds for the last update, and the longest |
-| `apart`, `sky` | the shortest time between two updates; updates and milliseconds for the last skyline |
+| `apart`, `sky` | the shortest time between two updates; updates and milliseconds awake for the last skyline |
 | `memory` | used, and all |
 
-It logs waking, sleeping, the heading's first move and each skyline to `GARMIN/Apps/LOGS/PanoramaTimeDev.TXT`,
+They are kept while the same build is installed. The build also logs waking, sleeping with the counts so
+far, the heading's first move and each skyline to `GARMIN/Apps/LOGS/PanoramaTimeDev.TXT`,
 which `make sideload` creates, as the watch writes no log without it.
 
 ## CI
 
 `.github/workflows/build.yml` runs on every push to `main` and `dev-*` and on every pull request: the
-checks, both editions for every screen size, both store bundles, and each edition's tests on three
-watches. It runs in `ghcr.io/wkusnierczyk/connectiq-tester`, a private image with the SDK and the device
+checks, the two editions and the development build for every screen size, both store bundles, and the
+three builds' tests on three watches. It runs in `ghcr.io/wkusnierczyk/connectiq-tester`, a private image with the SDK and the device
 definitions, which has to grant this repository read access.
 
 ## Releases

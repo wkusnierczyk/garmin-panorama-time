@@ -1,7 +1,8 @@
 # Build and test verification, adapted from Heartrate Time's build.yml. Every push to main or a
 # dev-* release branch, and every pull request, runs the checks that need no SDK, compiles both
-# editions for one product per device family, exports both store bundles -- which builds every
-# product the manifests name -- and runs each edition's unit tests in the simulator.
+# editions and the development build for one product per device family, exports both store
+# bundles -- which builds every product the manifests name -- and runs the three builds' unit
+# tests in the simulator.
 #
 # The container jobs run in our own image, ghcr.io/wkusnierczyk/connectiq-tester: the SDK is a
 # public download, but the device definitions come from behind a Garmin sign-in, so they have to

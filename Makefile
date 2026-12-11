@@ -215,7 +215,16 @@ sideload:
 	  sleep $$gap; n=$$((n+1)); gap=$$((gap*2)); \
 	done; \
 	test "$(EDITION)" = dev || exit 0; \
-	tools/sideload.sh log "$(APP).TXT" || { echo "$(OUTPUT) is installed, but its log file was not created (above)."; exit 1; }
+	n=1; gap=$(BACKOFF); \
+	while :; do \
+	  tools/sideload.sh log "$(APP).TXT" && rc=0 || rc=$$?; \
+	  test $$rc -ne 0 || break; \
+	  test $$rc -eq 2 || { echo "$(OUTPUT) is installed, but its log file was not created (above)."; exit 1; }; \
+	  test $$n -lt $(TRIES) || { \
+	    echo "$(OUTPUT) is installed, but the watch did not answer for its log file after $(TRIES) attempts."; exit 1; }; \
+	  echo "Log attempt $$n of $(TRIES) failed; trying again in $${gap}s."; \
+	  sleep $$gap; n=$$((n+1)); gap=$$((gap*2)); \
+	done
 
 # The store bundle: one signed .iq with a .prg for every product the manifest names. The old
 # bundle is deleted before the build, so a failed one cannot leave it at the path an upload is
@@ -386,7 +395,7 @@ check-icons:
 	@$(ICONS_TOOL) icons $(ICONS_README) --check
 	@"$(GRAPHICS_PYTHON)" tools/launcher_icon.py check
 
-## Check that the two manifests carry their pinned ids and agree on everything else
+## Check that the three manifests carry their pinned ids and agree on everything else
 check-manifests:
 	@echo "Checking the manifests..."
 	@python3 tools/check-manifests.py
