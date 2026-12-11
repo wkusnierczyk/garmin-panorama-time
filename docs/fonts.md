@@ -29,6 +29,11 @@ modified version, which the licence asks to be named after the original with "de
 its own: the bitmaps are *Ubuntu derivative Panorama* and *Ubuntu Mono derivative Panorama*, and are
 under the same licence.
 
+The licence asks that every copy of the font carry its copyright notice and the licence, so both editions
+do: the *About* page on the watch gives the notice and opens the licence in full. `make licence` writes the
+build's copy from the file, and `make check-licence` holds it to the file, and the notice to the
+typefaces' own, word for word.
+
 ## Sizes
 
 The reference resolution is 416 x 416, the epix Pro (Gen 2) 47 mm's, in

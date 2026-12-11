@@ -1,0 +1,40 @@
+<settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="http://developer.garmin.com/downloads/connect-iq/resources.xsd">
+
+    <!-- The phone's settings screen: the watch menu's settings, in its order, with its names and
+         values (Options.mc; make check-settings). -->
+    <setting propertyKey="@Properties.view" title="@Strings.SettingView">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.View40</listEntry>
+            <listEntry value="1">@Strings.View55</listEntry>
+            <listEntry value="2">@Strings.View70</listEntry>
+            <listEntry value="3">@Strings.View90</listEntry>
+            <listEntry value="4">@Strings.View120</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.layers" title="@Strings.SettingLayers">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Filled</listEntry>
+            <listEntry value="1">@Strings.Ridges</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.shading" title="@Strings.SettingShading">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Daylight</listEntry>
+            <listEntry value="1">@Strings.Night</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.haze" title="@Strings.SettingHaze">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.Haze15</listEntry>
+            <listEntry value="1">@Strings.Haze30</listEntry>
+            <listEntry value="2">@Strings.Haze50</listEntry>
+            <listEntry value="3">@Strings.Haze100</listEntry>
+            <listEntry value="4">@Strings.Haze200</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.dots" title="@Strings.SettingDots">
+        <settingConfig type="boolean"/>
+    </setting>
+
+</settings>
