@@ -1,0 +1,20 @@
+<resources>
+
+    <!-- The sizes are those at the reference resolution, 416 x 416 (resolutions.json), and
+         garmin-font-scaler derives the others. They are the design's shares of the screen
+         (design/DESIGN.md sections 4, 7 and 8) in whole pixels, which make check-fonts holds.
+         The bitmaps' names say "derivative" because the typeface's licence asks for it. See
+         docs/fonts.md. -->
+    <fonts>
+        <font id="Hours" filename="UbuntuDerivativePanorama-Bold-73.fnt" antialias="true" />
+        <font id="Minutes" filename="UbuntuDerivativePanorama-Regular-73.fnt" antialias="true" />
+        <font id="Name" filename="UbuntuDerivativePanorama-Medium-26.fnt" antialias="true" />
+        <font id="Small" filename="UbuntuDerivativePanorama-Medium-17.fnt" antialias="true" />
+        <font id="Heading" filename="UbuntuMonoDerivativePanorama-Regular-19.fnt" antialias="true" />
+        <font id="Data" filename="UbuntuMonoDerivativePanorama-Regular-17.fnt" antialias="true" />
+    </fonts>
+
+    <jsonData id="FontCharsets" filename="charsets.json"/>
+    <jsonData id="ScreenResolutions" filename="resolutions.json" />
+
+</resources>

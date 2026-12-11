@@ -1,0 +1,26 @@
+[
+    {
+        "fontId": "Hours",
+        "fontCharset": "0123456789"
+    },
+    {
+        "fontId": "Minutes",
+        "fontCharset": "0123456789:"
+    },
+    {
+        "fontId": "Name",
+        "fontCharset": " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u00e4\u00f6\u00fc"
+    },
+    {
+        "fontId": "Small",
+        "fontCharset": " 0123456789ABCDEFGHIJLMNOPRSTUVWY"
+    },
+    {
+        "fontId": "Heading",
+        "fontCharset": " 0123456789ENSW\u00b0"
+    },
+    {
+        "fontId": "Data",
+        "fontCharset": " .0123456789abcdefghijklmnopqrstuvwxyz\u00b7"
+    }
+]
