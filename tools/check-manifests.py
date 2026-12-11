@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check the two edition manifests against each other and against their pinned ids.
+"""Check the two editions' manifests and the development build's against each other and against their pinned ids.
 
-manifest.xml is Lite's and manifest-premium.xml is Premium's. Each edition's jungle names
+manifest.xml is Lite's, manifest-premium.xml is Premium's and manifest-dev.xml is the
+development build's. Each jungle names
 one, because monkeyc will not set project.manifest twice in one build, so the product list,
-the API level and the rest exist twice. This is the check that the copies have not drifted:
+the API level and the rest exist three times. This is the check that the copies have not drifted:
 
   - each manifest carries the application id PINNED here. The store and the watch know an app
     by that id alone, so an id swapped between the editions would publish the paid edition
@@ -26,12 +27,14 @@ from manifest_id import application_id
 
 LITE = 'manifest.xml'
 PREMIUM = 'manifest-premium.xml'
+DEV = 'manifest-dev.xml'
 PINNED = {
     LITE: '1f1286ec-cdbd-4801-ad7b-d285fe41fee2',
     PREMIUM: '2555650e-60a5-4b4e-925c-edb30b112e82',
+    DEV: 'e5fd5aef-b8ac-4ea8-a86c-660068abd80c',
 }
 PERMITTED = ['Positioning']
-JUNGLES = {'lite.jungle': LITE, 'premium.jungle': PREMIUM}
+JUNGLES = {'lite.jungle': LITE, 'premium.jungle': PREMIUM, 'dev.jungle': DEV}
 
 fail = []
 
@@ -65,11 +68,20 @@ for jungle, manifest in JUNGLES.items():
     named = re.findall(r'^\s*project\.manifest\s*=\s*(\S+)', open(jungle, encoding='utf-8').read(), re.M)
     ok(named == [manifest], f"{jungle} must name {manifest}" + ('' if named == [manifest] else f", not {named}"))
 
-lite, premium = shared(texts[LITE]), shared(texts[PREMIUM])
-ok(lite == premium, f"{PREMIUM} must match {LITE} in everything but id and version")
-if lite != premium:
-    sys.stdout.writelines(difflib.unified_diff(
-        lite.splitlines(keepends=True), premium.splitlines(keepends=True), fromfile=LITE, tofile=PREMIUM))
+# The development build's code and resources stay out of the store's.
+for jungle in ('lite.jungle', 'premium.jungle'):
+    text = re.sub(r'#.*', '', open(jungle, encoding='utf-8').read())
+    excluded = re.search(r'excludeAnnotations\s*=\s*(\S+)', text)
+    ok(excluded is not None and 'dev' in excluded.group(1).split(';'), f"{jungle} must exclude (:dev)")
+    ok('dev/' not in text, f"{jungle} must not name a path in dev/")
+
+lite = shared(texts[LITE])
+for path in (PREMIUM, DEV):
+    other = shared(texts[path])
+    ok(lite == other, f"{path} must match {LITE} in everything but id and version")
+    if lite != other:
+        sys.stdout.writelines(difflib.unified_diff(
+            lite.splitlines(keepends=True), other.splitlines(keepends=True), fromfile=LITE, tofile=path))
 
 print(f"\n{'ALL CONSISTENT' if not fail else f'{len(fail)} PROBLEM(S)'}\n")
 sys.exit(1 if fail else 0)

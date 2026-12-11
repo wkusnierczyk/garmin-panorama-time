@@ -24,10 +24,10 @@
 # source/tests/EditionTest.mc is what fails if it is dropped.
 set -eu
 
-# Every file the build reads that exists for Premium alone. Delete any of these and Lite
+# Every file a build reads that exists for Premium or the development build alone. Delete any of these and Lite
 # must build exactly as before. A new one outside premium/ belongs on this list; a file no
 # build reads, such as the store texts in store/premium/, does not.
-PREMIUM_ONLY=(premium premium.jungle manifest-premium.xml)
+PREMIUM_ONLY=(premium premium.jungle manifest-premium.xml dev dev.jungle manifest-dev.xml)
 
 cd "$(dirname "$0")/.."
 

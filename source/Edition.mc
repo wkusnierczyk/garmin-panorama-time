@@ -2,7 +2,7 @@ import Toybox.Lang;
 
 
 // Which edition this build is. Every feature that differs between Lite and Premium asks
-// Edition.isPremium(), and nothing else decides it. Each build compiles exactly one of the two,
+// Edition.isPremium(), and nothing else decides it. Each build compiles exactly one of the three,
 // picked by the annotation its jungle does not exclude; a jungle that dropped its exclusion
 // fails the build with a redefinition.
 module Edition {
@@ -15,6 +15,12 @@ module Edition {
     (:premium)
     function isPremium() as Boolean {
         return true;
+    }
+
+    // The development build has both, and a switch.
+    (:dev)
+    function isPremium() as Boolean {
+        return DevSwitch.isOn(DevSwitch.PREMIUM);
     }
 
 }
