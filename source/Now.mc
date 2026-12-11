@@ -59,11 +59,7 @@ module Now {
         if (!Place.isReal(degrees[0], degrees[1])) {
             return null;
         }
-        var activity = Activity.getActivityInfo();
-        var height = activity != null ? activity.altitude : null;
-        if (height == null) {
-            height = info.altitude;
-        }
+        var height = info.altitude;
         var when = info.when;
         return new Place((degrees[0] * 100000).toNumber(), (degrees[1] * 100000).toNumber(),
             height != null ? height.toNumber() : null, when != null ? when.value() : null);

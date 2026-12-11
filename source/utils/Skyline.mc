@@ -24,19 +24,25 @@ class Skyline {
     static const PLAIN = 450;
     static const SNOW = 2600;
 
-    private enum { LOADING, PLACES, SORTING, CONES, HIDING, CORNERS, SUMMITS, DONE }
+    private enum { LOADING, PLACES, TOPS, SORTING, CONES, HIDING, CORNERS, SUMMITS, DONE }
 
-    // The place: 1e-5 degrees, and the eye's height.
+    // The place: 1e-5 degrees, and the height given for it, or null.
     var latitude as Number;
     var longitude as Number;
-    var eye as Number;
+    var height as Number or Null;
+    // The eye's height: the one given, but never under the model's own ground there. Mountains are
+    // cones, and their feet fill the valleys: from inside one its slopes would stand up like walls
+    // all round. Without a height, the ground.
+    var eye as Number = PLAIN;
 
     // The corners of each band's ridge, the nearest band first, in order of direction and round
     // again: columnOf, valueOf and isSnow read them. Between two corners the ridge is straight,
     // and between two of value 0 there is none.
     var corners as Array< Array<Number> > = [] as Array< Array<Number> >;
     private var _low as Float = 0.0f;
-    private var _scale as Float = 0.0f;
+    private var _scale as Float = 1.0f;
+    // Cones near enough to be seen.
+    private var _near as Number = 0;
 
     // The lowest the skyline gets less 0.05 degrees, where the horizon line is drawn, and the
     // highest, with its bearing.
@@ -68,19 +74,22 @@ class Skyline {
     private var _here as Number = 0;
     private var _lowest as Number = 255;
 
-    function initialize(latitude as Number, longitude as Number, eye as Number) {
+    function initialize(latitude as Number, longitude as Number, height as Number or Null) {
         self.latitude = latitude;
         self.longitude = longitude;
-        self.eye = eye;
+        self.height = height;
+        if (height != null) {
+            eye = height;
+        }
     }
 
     function isDone() as Boolean {
         return _stage == DONE;
     }
 
-    // No known mountain within sight: nothing but a plain.
-    function isFlat() as Boolean {
-        return _scale == 0;
+    // No known mountain near enough to be seen: nothing but a plain.
+    function isEmpty() as Boolean {
+        return _near == 0;
     }
 
     // One slice of the work, of about so many instructions. True once it is all done.
@@ -104,10 +113,20 @@ class Skyline {
             case PLACES:
                 placeCone(i);
                 if (_next == _distance.size()) {
-                    _scale = top > _low ? 254 / (top - _low) : 0.0f;
+                    level();
+                    next(TOPS);
+                }
+                return 650;
+            case TOPS:
+                findTop(i);
+                if (_next == _distance.size()) {
+                    // At least a degree from the lowest to the highest, or the stretch to fill the
+                    // panorama would make a ridge of nothing.
+                    top = top < _low + 0.95f ? _low + 0.95f : top;
+                    _scale = 254 / (top - _low);
                     next(SORTING);
                 }
-                return 500;
+                return 250;
             case SORTING:
                 var moved = sortSummit(i);
                 if (_next == _tiers.size()) {
@@ -152,7 +171,7 @@ class Skyline {
     }
 
     function angleOf(value as Number) as Float {
-        return _scale == 0 ? _low : _low + (value - 1) / _scale;
+        return _low + (value - 1) / _scale;
     }
 
     // A corner is column * 512 + 256 if it is snow + value.
@@ -177,9 +196,6 @@ class Skyline {
         _bearing = new [_cones.size() / 4] as Array<Float>;
         _order = new [_tiers.size()] as Array<Number>;
         _over = new [_tiers.size()] as Array<Float>;
-        // A plain's own horizon, below the eye's level the higher the eye is.
-        _low = eye > PLAIN + 1 ? -(Math.sqrt(4 * (eye - PLAIN) * Geo.DROP) * Geo.DEGREES).toFloat() : 0.0f;
-        top = _low;
         _sinLat = Math.sin(latitude * 1e-5f * Geo.RADIANS).toFloat();
         _cosLat = Math.cos(latitude * 1e-5f * Geo.RADIANS).toFloat();
         // The plain fills the nearest band all round.
@@ -188,7 +204,7 @@ class Skyline {
         }
     }
 
-    // Where a cone is from here, and so the range of angles the bytes have to hold.
+    // Where a cone is from here, and whether the place is on it, higher than on those before.
     private function placeCone(i as Number) as Void {
         var north = (_cones[4 * i] - latitude) * 1e-5f * Geo.RADIANS;
         var east = (_cones[4 * i + 1] - longitude) * 1e-5f * Geo.RADIANS;
@@ -200,13 +216,36 @@ class Skyline {
         var b = Math.atan2(Math.sin(east) * cosThere, Math.sin(north) + 2 * _sinLat * cosThere * halfEast * halfEast);
         _distance[i] = d.toFloat();
         _bearing[i] = Geo.norm((b * Geo.DEGREES).toFloat());
+        var height = _cones[4 * i + 2];
+        var slope = _cones[4 * i + 3] * 1e-4f;
+        if (d * slope < height - PLAIN) {
+            var ground = Math.ceil(isDome(i) ? domeAt(height, d * slope / (height - PLAIN)) : height - d * slope).toNumber();
+            eye = ground > eye ? ground : eye;
+        }
+    }
+
+    // The lowest the skyline can get: a plain's own horizon, below the eye's level the higher the
+    // eye is.
+    private function level() as Void {
+        _low = eye > PLAIN + 1 ? -(Math.sqrt(4 * (eye - PLAIN) * Geo.DROP) * Geo.DEGREES).toFloat() : 0.0f;
+        top = _low;
+    }
+
+    // The highest it gets, and so the range of angles the bytes have to hold.
+    private function findTop(i as Number) as Void {
         if (inRange(i)) {
+            _near += 1;
             var angle = topAngle(i);
             if (angle > top) {
                 top = angle;
                 topBearing = _bearing[i];
             }
         }
+    }
+
+    // Hills are domes, where the mountains and what stands beside them are cones.
+    private function isDome(cone as Number) as Boolean {
+        return cone < _tiers.size() && _cones[4 * cone + 2] < 1500;
     }
 
     // Too near to be a view, or too far to be seen.
@@ -246,8 +285,7 @@ class Skyline {
         // How far to each side of its top it reaches, seen from here; all round, nearly, from
         // a place that stands on it.
         var half = radius >= d ? 89.0f : (Math.asin(radius / d) * Geo.DEGREES).toFloat();
-        // Hills are domes, where the mountains and what stands beside them are cones.
-        var dome = cone < _tiers.size() && height < 1500;
+        var dome = isDome(cone);
         var band = BANDS - 1;
         while (d < EDGES[band]) {
             band -= 1;

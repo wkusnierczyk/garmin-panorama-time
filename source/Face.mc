@@ -78,22 +78,19 @@ class Face extends WatchUi.WatchFace {
         var place = Now.place();
         var known = _place;
         if (place != null) {
-            if (place.height == null && known != null) {
-                place.height = known.height;
-            }
             if (known == null || known.isOlderThan(place)) {
                 Storage.setValue(STORED, [place.latitude, place.longitude, place.height, place.when] as Array<Storage.ValueType>);
                 _place = place;
             }
             known = place;
         }
-        if (known == null) {
+        // One that has been started is finished first, or a traveller would never see any.
+        if (known == null || _coming != null) {
             return;
         }
-        var last = _coming != null ? _coming : _skyline;
-        if (last == null || known.isAwayFrom(last.latitude, last.longitude, last.eye)) {
-            var height = known.height;
-            _coming = new Skyline(known.latitude, known.longitude, height != null ? height : Skyline.PLAIN);
+        var last = _skyline;
+        if (last == null || known.isAwayFrom(last.latitude, last.longitude, last.height)) {
+            _coming = new Skyline(known.latitude, known.longitude, known.height);
         }
     }
 
@@ -115,11 +112,14 @@ class Face extends WatchUi.WatchFace {
             return;
         }
         // One update may run 240,000 instructions, and drawing a skyline takes up to 120,000 of
-        // them; a single piece of the work takes up to 45,000. Until there is a skyline to draw,
+        // them; a single piece of the work takes up to 55,000. Until there is a skyline to draw,
         // the work can have more.
         if (coming.step(_skyline != null ? 40000 : 130000)) {
             _skyline = coming;
             _coming = null;
+            if (!_live) {
+                _heading = coming.topBearing;
+            }
             if (_names.size() == 0) {
                 _names = Application.loadResource(Rez.JsonData.SummitNames) as Array<String>;
             }
@@ -143,7 +143,7 @@ class Face extends WatchUi.WatchFace {
         var ridges = _ridges as Ridges;
         var skyline = _skyline;
         var awake = scene == Scene.HIGH_POWER;
-        if (skyline != null && !skyline.isFlat()) {
+        if (skyline != null && !skyline.isEmpty()) {
             // Always-on draws the ridges alone, two pixels thick: the mask takes half of them.
             ridges.draw(dc, skyline, _haze, _heading, _settings.view, awake && _settings.filled,
                 !awake ? 2.0f / size : _settings.filled ? 0.0026f : 0.0034f);
@@ -246,7 +246,7 @@ class Face extends WatchUi.WatchFace {
         if (skyline == null) {
             return;
         }
-        if (skyline.isFlat()) {
+        if (skyline.isEmpty()) {
             drawText(dc, size / 2, 0.432f, fonts().name, 0xFFFFFF, Application.loadResource(Rez.Strings.NoSummits) as String);
             drawText(dc, size / 2, 0.48f, fonts().data, 0xFFB020, Application.loadResource(Rez.Strings.NoSummitsHint) as String);
             return;
