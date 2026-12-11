@@ -30,8 +30,8 @@ module Now {
         return Frame.MOMENT;
     }
 
-    // The simulator in a container is never in always-on. The skyline is worked out awake, so
-    // the first minute of an always-on frame is.
+    // The simulator in a container is never in always-on. The skyline is worked out awake, so an
+    // always-on frame is awake for its first 15 seconds.
     function scene(asleep as Boolean) as Number {
         return (Frame.ALWAYS_ON && System.getTimer() - _start > 15000) ? Scene.ALWAYS_ON : Scene.HIGH_POWER;
     }

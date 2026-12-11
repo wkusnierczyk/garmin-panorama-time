@@ -7,7 +7,8 @@ class Place {
     // 1e-5 degrees.
     var latitude as Number;
     var longitude as Number;
-    // The eye's height, metres, or null if the watch does not say.
+    // Its height, metres, or null if the watch does not say. Where the watch was then, not now: the
+    // barometer's would put a fix from a summit, read in the valley, inside the mountain.
     var height as Number or Null;
     // When the watch knew it, seconds since the epoch, or null if it does not say.
     var when as Number or Null;
@@ -25,23 +26,22 @@ class Place {
     }
 
     // Whether a skyline worked out for another place will not do here: 1 km away, or 100 m up or
-    // down. The height comes from the barometer, which drifts by some tens of metres with the
-    // weather.
-    function isAwayFrom(latitude as Number, longitude as Number, height as Number) as Boolean {
+    // down, or without the height that is now known.
+    function isAwayFrom(latitude as Number, longitude as Number, height as Number or Null) as Boolean {
         var here = self.height;
         return Geo.apart(self.latitude, self.longitude, latitude, longitude) > 1000
-            || (here != null && (here - height).abs() > 100);
+            || (here != null && (height == null || (here - height).abs() > 100));
     }
 
-    // Whether a newer reading is worth keeping in its place: 100 m away, ten minutes later, or with
-    // a height 10 m off. Each is written to storage, and a reading can come every second.
+    // Whether a newer reading is worth keeping in its place: 100 m away, ten minutes off, or with a
+    // height 10 m off. Each is written to storage, and a reading can come every second.
     function isOlderThan(newer as Place) as Boolean {
         var then = when;
         var now = newer.when;
         var height = newer.height;
         var known = self.height;
         return Geo.apart(latitude, longitude, newer.latitude, newer.longitude) > 100
-            || (now != null && (then == null || now - then > 600))
+            || (now != null && (then == null || (now - then).abs() > 600))
             || (height != null && (known == null || (height - known).abs() > 10));
     }
 

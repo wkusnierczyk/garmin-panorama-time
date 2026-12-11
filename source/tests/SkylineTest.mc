@@ -48,10 +48,11 @@ class SkylineTest {
         }
     }
 
-    static function matches(place as Array<Number>, range as Array<Float>, columns as Array<Number>, sky as Array<Float>,
+    static function matches(place as Array<Number>, eye as Number, range as Array<Float>, columns as Array<Number>, sky as Array<Float>,
             bands as Array<Number>, snow as Array<Number>, summits as Array<Number>, at as Array<Float>,
             picks as Array<Number>, logger as Test.Logger) as Boolean {
         var skyline = skyline(place);
+        Test.assertEqualMessage(skyline.eye, eye, "the eye's height");
         // A byte's step, which every angle may be off by.
         var grain = skyline.angleOf(2) - skyline.angleOf(1);
         logger.debug("a step of " + grain + " degrees, " + skyline.summits.size() + " summits");
@@ -105,21 +106,51 @@ class SkylineTest {
 
     (:test)
     static function fromZumikonItIsTheSimulators(logger as Test.Logger) as Boolean {
-        return matches(Golden.ZUMIKON_PLACE, Golden.ZUMIKON_RANGE, Golden.ZUMIKON_COLUMNS, Golden.ZUMIKON_SKY, Golden.ZUMIKON_BAND,
+        return matches(Golden.ZUMIKON_PLACE, Golden.ZUMIKON_EYE, Golden.ZUMIKON_RANGE, Golden.ZUMIKON_COLUMNS, Golden.ZUMIKON_SKY, Golden.ZUMIKON_BAND,
             Golden.ZUMIKON_SNOW, Golden.ZUMIKON_SUMMITS, Golden.ZUMIKON_AT, Golden.ZUMIKON_PICKS, logger);
     }
 
     // From a summit, with its own lower tops all round.
     (:test)
     static function fromRigiKulmItIsTheSimulators(logger as Test.Logger) as Boolean {
-        return matches(Golden.RIGIKULM_PLACE, Golden.RIGIKULM_RANGE, Golden.RIGIKULM_COLUMNS, Golden.RIGIKULM_SKY, Golden.RIGIKULM_BAND,
+        return matches(Golden.RIGIKULM_PLACE, Golden.RIGIKULM_EYE, Golden.RIGIKULM_RANGE, Golden.RIGIKULM_COLUMNS, Golden.RIGIKULM_SKY, Golden.RIGIKULM_BAND,
             Golden.RIGIKULM_SNOW, Golden.RIGIKULM_SUMMITS, Golden.RIGIKULM_AT, Golden.RIGIKULM_PICKS, logger);
     }
 
     (:test)
     static function fromSaentisItIsTheSimulators(logger as Test.Logger) as Boolean {
-        return matches(Golden.SANTIS_PLACE, Golden.SANTIS_RANGE, Golden.SANTIS_COLUMNS, Golden.SANTIS_SKY, Golden.SANTIS_BAND,
+        return matches(Golden.SANTIS_PLACE, Golden.SANTIS_EYE, Golden.SANTIS_RANGE, Golden.SANTIS_COLUMNS, Golden.SANTIS_SKY, Golden.SANTIS_BAND,
             Golden.SANTIS_SNOW, Golden.SANTIS_SUMMITS, Golden.SANTIS_AT, Golden.SANTIS_PICKS, logger);
+    }
+
+    // In a valley that the cones' feet fill: the eye is raised to the model's ground.
+    (:test)
+    static function fromGlarusItIsTheSimulators(logger as Test.Logger) as Boolean {
+        return matches(Golden.GLARUS_PLACE, Golden.GLARUS_EYE, Golden.GLARUS_RANGE, Golden.GLARUS_COLUMNS, Golden.GLARUS_SKY, Golden.GLARUS_BAND,
+            Golden.GLARUS_SNOW, Golden.GLARUS_SUMMITS, Golden.GLARUS_AT, Golden.GLARUS_PICKS, logger);
+    }
+
+    // A fix from Rigi Kulm with no height, or with the valley's: from the ground either way, not
+    // from inside the mountain.
+    (:test)
+    static function theEyeIsNeverInsideTheMountain(logger as Test.Logger) as Boolean {
+        var heights = [null, 420] as Array<Number or Null>;
+        for (var i = 0; i < heights.size(); i++) {
+            var skyline = new Skyline(Golden.RIGIKULM_PLACE[0], Golden.RIGIKULM_PLACE[1], heights[i]);
+            while (!skyline.step(50000)) {}
+            Test.assertMessage(skyline.eye > 1780 && skyline.eye < 1800, "the eye at " + skyline.eye);
+            Test.assertMessage(skyline.summits.size() > 40, skyline.summits.size() + " summits");
+        }
+        return true;
+    }
+
+    // So high that no summit rises above the plain's horizon, but they are there.
+    (:test)
+    static function fromAnAeroplaneTheSummitsAreStillKnown(logger as Test.Logger) as Boolean {
+        var skyline = skyline([4690000, 860000, 10600] as Array<Number>);
+        Test.assertMessage(!skyline.isEmpty(), "known");
+        near(skyline.top - skyline.base, 1.0f, 0.001f, "the least range");
+        return true;
     }
 
     // A summit stands as high in the bands as it does by itself: no top is lost between two
@@ -145,9 +176,9 @@ class SkylineTest {
 
     // Kansas: no known mountain within 260 km.
     (:test)
-    static function farFromEveryMountainItIsFlat(logger as Test.Logger) as Boolean {
+    static function farFromEveryMountainItIsEmpty(logger as Test.Logger) as Boolean {
         var skyline = skyline([3885000, -9480000, 300] as Array<Number>);
-        Test.assertMessage(skyline.isFlat(), "flat");
+        Test.assertMessage(skyline.isEmpty(), "empty");
         Test.assertEqual(skyline.summits.size(), 0);
         return true;
     }

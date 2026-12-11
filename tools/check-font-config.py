@@ -100,7 +100,7 @@ needs = {
     'Name': ''.join(names) + said['NoPlace'] + said['NoSummits'],
     'Small': ''.join(re.findall(r"'([A-Z]+)'", words.group(0))) + '0123456789NESW',
     'Heading': '0123456789NESW °',
-    'Data': '0123456789.· mk' + 'position age unknown h d old' + said['NoPlaceHint'] + said['NoSummitsHint'],
+    'Data': '0123456789.· mk' + ''.join(re.findall(r'"([^"]*)"', read('source/utils/Place.mc'))) + said['NoPlaceHint'] + said['NoSummitsHint'],
 }
 ok(len(names) > 50, f"the simulator's peak list must be readable ({len(names)} summits)")
 for fid, need in needs.items():
