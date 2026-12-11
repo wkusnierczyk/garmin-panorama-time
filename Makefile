@@ -56,6 +56,14 @@ EXPORT = $(EXPORT_DIR)/$(APP)-$(APP_VERSION).iq
 # monkeyc names the .prg files inside a bundle after the bundle, so it is built as <app>.iq
 # here and renamed after.
 EXPORT_STAGE = $(EXPORT_DIR)/.stage/$(APP)
+# From the command line only, like EDITION: VERSION is a likely name for an environment
+# variable.
+## The release check-release checks: x.y.z, without the tag's v
+VERSION ?=
+ifneq ($(findstring environment,$(origin VERSION)),)
+  override VERSION :=
+endif
+
 # The About page shows the version installed on the watch and the commit it was built from, and
 # an app can read neither for itself. So every build first writes both into a string resource,
 # which the edition's jungle puts after the fallbacks in resources/strings. The commit, not the
@@ -115,7 +123,7 @@ TEST_FLAGS   := -w -y "$(DEV_KEY)" -d $(DEVICE) -f "$(JUNGLES)" --unit-test
 EXPORT_FLAGS := -e -r -w -y "$(DEV_KEY)" -f "$(JUNGLES)"
 
 .PHONY: all build sim run test sideload export fonts font-sources check-fonts terrain check-terrain icons check-icons \
-        licence check-licence check-settings check check-manifests check-lite test-sideload \
+        licence check-licence check-settings check check-manifests check-lite check-release test-release test-sideload \
         check-ttf2bmp check-garmin-font-scaler check-garmin-graphics-generator clean help check-help
 
 ## The default: build [DEVICE EDITION DEV_KEY]
@@ -383,6 +391,17 @@ check-lite:
 	$(require_key)
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(DEV_KEY)" tools/check-lite-invariant.sh $(DEVICE)
 
+# What release.yml checks before it builds anything, run here before the tag exists.
+## Check that VERSION (x.y.z, no v) can be tagged: the manifests, CHANGELOG.md and the store texts [VERSION]
+check-release:
+	@test -n "$(VERSION)" || { echo "Name the release:  make check-release VERSION=x.y.z"; exit 1; }
+	@python3 tools/release-notes.py "v$(VERSION)"
+
+## Test the refusals of the release check, tools/release-notes.py
+test-release:
+	@echo "Testing the release check..."
+	@python3 tools/test-release-notes.py
+
 ## Test the device log step of tools/sideload.sh against a made-up watch
 test-sideload:
 	@echo "Testing the device log step of sideload..."
@@ -390,7 +409,7 @@ test-sideload:
 
 # Every check that needs no SDK, so it runs on a bare clone (with Node, for check-terrain).
 ## Run the consistency checks: the manifests, the fonts, the terrain, the licence, the settings, the tests of the tools, and the help
-check: check-manifests check-fonts check-terrain check-licence check-settings test-sideload check-help
+check: check-manifests check-fonts check-terrain check-licence check-settings test-release test-sideload check-help
 
 ## Remove build output
 clean:
