@@ -407,10 +407,12 @@ watch's own menu alike; Lite is fixed at the defaults, and shows the same rows m
 | Setting | Name | Values | Default |
 |:--|:--|:--|:--|
 | `view` | Field of view | 40°, 55°, 70°, 90°, 120° | 70° |
-| `layers` | Mountains | filled, ridge lines | filled |
-| `shading` | Distance | paler far away (daylight haze), darker far away (night) | paler |
-| `haze` | Haze | 15, 30, 50, 100, 200 km: the haze distance of §6.2 | 50 km |
-| `dots` | Other summits | off, on | on |
+| `layers` | Mountains | Filled, Ridge lines | Filled |
+| `shading` | Distance | Paler far away, Darker far away | Paler far away |
+| `haze` | Haze | 15 km, 30 km, 50 km, 100 km, 200 km | 50 km |
+| `dots` | Other summits | Off, On | On |
+
+*Distance* is §6.2's daylight haze or night, and *Haze* its haze distance.
 
 The vertical scale stays auto-fit. *About*, the menu's last row in both editions, has the version, the
 commit it was built from, a warning not to navigate by the mountains, and the typefaces' credit and licence.
