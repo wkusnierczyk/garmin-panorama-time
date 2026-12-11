@@ -93,13 +93,14 @@ ok(os.path.exists(LICENCE) and 'UBUNTU FONT LICENCE Version 1.0' in read(LICENCE
 print("\nGLYPHS")
 names = re.findall(r"\['([^']+)',\d+\.\d+,\d+\.\d+,\d+,[123]\]", read(SIMULATOR))
 words = re.search(r"const DAYS = \[([^\]]*)\];\s*const MONS = \[([^\]]*)\]", read(SIMULATOR))
+said = dict(re.findall(r'<string id="(\w+)">([^<]*)</string>', read('resources/strings/strings.xml')))
 needs = {
     'Hours': '0123456789',
     'Minutes': '0123456789:',
-    'Name': ''.join(names),
+    'Name': ''.join(names) + said['NoPlace'] + said['NoSummits'],
     'Small': ''.join(re.findall(r"'([A-Z]+)'", words.group(0))) + '0123456789NESW',
     'Heading': '0123456789NESW °',
-    'Data': '0123456789.· mk',
+    'Data': '0123456789.· mk' + ''.join(re.findall(r'"([^"]*)"', read('source/utils/Place.mc'))) + said['NoPlaceHint'] + said['NoSummitsHint'],
 }
 ok(len(names) > 50, f"the simulator's peak list must be readable ({len(names)} summits)")
 for fid, need in needs.items():

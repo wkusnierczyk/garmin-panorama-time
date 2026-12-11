@@ -47,7 +47,7 @@
 </head>
 <body>
 <main>
-  <h1>Panorama Time <span style="color:var(--dim);font-weight:400">· watch face simulator v0.2</span></h1>
+  <h1>Panorama Time <span style="color:var(--dim);font-weight:400">· watch face simulator v0.4</span></h1>
   <p class="sub">The Alpine skyline you would see from where you stand, facing where the watch's 12 o'clock points. The peak nearest the centre line is named, with its height.</p>
 
   <div class="top">
@@ -86,7 +86,16 @@
           <label><input id="autoV" type="checkbox" checked> Auto-fit height</label>
           <label><input id="dots" type="checkbox" checked> Other summits as dots</label>
           <label><input id="cadence" type="checkbox"> 1 Hz refresh (as on device)</label>
+          <label><input id="aod" type="checkbox"> Always-on</label>
+          <label><input id="h12" type="checkbox"> 12-hour time</label>
         </div>
+        <div class="row"><label for="sense">Watch knows</label>
+          <select id="sense">
+            <option value="all">Position and heading</option>
+            <option value="old">An old position (14 h)</option>
+            <option value="nocompass">No heading</option>
+            <option value="noplace">No position</option>
+          </select><span></span></div>
         <div style="display:flex;gap:8px;align-items:center">
           <button id="sweep">Turn slowly</button>
           <span class="hint">Arrow keys ±1°, Shift ±10°</span>
@@ -118,15 +127,17 @@
         <li><b>Not real terrain.</b> About 80 named summits, with coordinates and heights written from general knowledge and not checked against a map. Each is modelled as a cone, plus randomly placed sub-summits (fixed per peak) so the ranges get ridges rather than spikes. The ridge shape between summits is made up.</li>
         <li>For every 0.1° of azimuth, the highest elevation angle wins, after earth curvature and refraction (k = 0.13). A summit is named only if nothing in front hides it.</li>
         <li><b>Depth shading.</b> The terrain is split into 10 distance bands (0–6, 6–12, 12–20, 20–30, 30–45, 45–65, 65–90, 90–125, 125–170 and 170+ km), drawn back to front so nearer ranges hide farther ones. Each band's colour is blended toward the sky by aerial perspective, t = 1 − e<sup>−d/L</sup>, where L is the haze distance: by day, distant ranges turn paler; at night they fade into black. Ridges above 2600 m are drawn as snow.</li>
+        <li>The cones' feet fill the valleys. The eye is never below the model's ground: from a valley floor, the view is from that much higher up.</li>
         <li>Real panoramas are flat: the Glarus Alps from Zumikon rise about 3°. The height is stretched (readout shows by how much) so the face reads at a glance.</li>
       </ul>
     </section>
     <section>
       <h3>What the device changes (to verify before building)</h3>
       <ul>
+        <li><b>Always-on.</b> Ridge lines only, with the time and the date; every other pixel is black, the other half the next minute, so that nothing burns in. Tick "Always-on".</li>
         <li><b>Refresh.</b> A watch face redraws at most once a second after a wrist gesture, once a minute otherwise. On the watch it's a snapshot of where you faced when you raised your wrist, not a smooth pan. Tick "1 Hz refresh" to feel it.</li>
-        <li><b>Heading.</b> The compass has to be read from a watch face, and it may be stale or unavailable in low-power mode. If it isn't usable, a glance or widget fallback can rotate live.</li>
-        <li><b>Location.</b> A watch face can't start GPS; it can use the last known position.</li>
+        <li><b>Heading.</b> A watch face has one compass source, and it may be stale or empty. Without a heading the face looks at the highest of the skyline and drops the caret.</li>
+        <li><b>Location.</b> A watch face can't start GPS; it can use the last known position, and says how old it is once that is 6 hours. See "Watch knows".</li>
         <li><b>Terrain.</b> Either this same peak-cone model on the device (cheap, approximate), or a 360° skyline from a real elevation model computed off-watch and fetched by a background request when you've moved more than about 1 km.</li>
       </ul>
     </section>
@@ -186,6 +197,7 @@ const PRESETS = [
   {name:'Rigi Kulm', lat:47.0565, lon:8.4851, h:1800, hdg:170},
   {name:'Pilatus', lat:46.9786, lon:8.2486, h:2130, hdg:150},
   {name:'Säntis', lat:47.2494, lon:9.3433, h:2505, hdg:220},
+  {name:'Glarus, in the valley', lat:47.0404, lon:9.0680, h:480, hdg:220},
 ];
 
 // ---------- terrain elements ----------
@@ -219,7 +231,18 @@ const idx = th => Math.round(norm(th)*10) % N;
 
 // ---------- skyline model ----------
 let model = null;
-function compute(obs){
+// the model's own ground at a place: the highest cone or dome it stands on
+function ground(lat, lon){
+  let g = BASE;
+  for (const e of ELEMENTS){
+    const rx = (e.h-BASE)/e.s, {d} = bd(lat,lon,e.lat,e.lon);
+    if (d < rx) g = Math.max(g, e.dome ? BASE + (e.h-BASE)*Math.pow(1-(d/rx)**2, 1.5) : e.h - e.s*d);
+  }
+  return Math.ceil(g);
+}
+function compute(given){
+  // the eye is never under the model's ground: inside a cone its slopes would stand like walls
+  const g = ground(given.lat, given.lon), obs = g > given.h ? {...given, h:g, raised:given.h} : given;
   const baseAng = obs.h > BASE+1 ? -Math.sqrt(2*(obs.h-BASE)/REFF)*R2D : 0;
   const sky = new Float32Array(N).fill(baseAng);
   const band = BANDS.map((_,k) => ({a:new Float32Array(N).fill(k===0 ? baseAng : -90), h:new Float32Array(N)}));
@@ -253,12 +276,14 @@ function compute(obs){
   }
   let aMin = Infinity, aMax = -Infinity;
   for (let j=0;j<N;j++){ if (sky[j]<aMin) aMin=sky[j]; if (sky[j]>aMax) aMax=sky[j]; }
-  model = {obs, sky, band, vis, aBase: aMin-0.05, aMax};
+  // whether any summit is within range at all; without one there is only a plain
+  const known = ELEMENTS.some(e => { const {d} = bd(obs.lat,obs.lon,e.lat,e.lon); return d >= 300 && d <= 260000; });
+  model = {obs, sky, band, vis, aBase: aMin-0.05, aMax: Math.max(aMax, aMin+0.95), known};
 }
 
 // ---------- state ----------
 const state = { heading:150, fov:70, exag:4, autoV:true, dots:true, cadence:false, sweep:false, size:454,
-                shade:'day', fillMode:'fill', haze:50 };
+                shade:'day', fillMode:'fill', haze:50, aod:false, h12:false, sense:'all' };
 const face = document.getElementById('face'), fctx = face.getContext('2d');
 const strip = document.getElementById('strip'), sctx = strip.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -306,8 +331,8 @@ function pickPeak(){
   return best;
 }
 
-function drawBands(c, W, xToTheta, Y, yBase, mip, scaleW){
-  const filled = state.fillMode === 'fill';
+function drawBands(c, W, xToTheta, Y, yBase, mip, scaleW, aod=false){
+  const filled = state.fillMode === 'fill' && !aod;
   for (let k=BANDS.length-1; k>=0; k--){
     const B = model.band[k], col = bandColors(k);
     const ys = new Float32Array(W+1), hs = new Float32Array(W+1);
@@ -325,14 +350,38 @@ function drawBands(c, W, xToTheta, Y, yBase, mip, scaleW){
       p.moveTo(x,ys[x]); p.lineTo(x+1,ys[x+1]);
     }
     c.lineCap='round'; c.lineJoin='round';
-    c.lineWidth = Math.max(1, (filled ? 0.0026 : 0.0034)*scaleW*(1.25-0.5*col.t));
+    c.lineWidth = aod ? 2 : Math.max(1, (filled ? 0.0026 : 0.0034)*scaleW*(1.25-0.5*col.t));
     c.strokeStyle = mip ? snapGrey(col.line) : col.line; c.stroke(pN);
     c.strokeStyle = mip ? snapGrey(col.snow) : col.snow; c.stroke(pS);
   }
 }
 
+// always-on: every other pixel black, the other half the next minute
+function checker(c, S, minute){
+  const d = c.getImageData(0,0,S,S);
+  for (let y=0;y<S;y++) for (let x=(y+minute+1)%2;x<S;x+=2){ const i=4*(y*S+x); d.data[i]=d.data[i+1]=d.data[i+2]=0; }
+  c.putImageData(d,0,0);
+}
+
+// what stands in the label's place: white name, amber line under it
+function notice(c, S, col, name, line){
+  c.textAlign='center'; c.textBaseline='alphabetic';
+  c.font = `500 ${0.062*S}px Ubuntu`; c.fillStyle = col('#FFFFFF'); c.fillText(name, S/2, 0.432*S);
+  c.font = `400 ${0.041*S}px "Ubuntu Mono"`; c.fillStyle = col('#FFB020'); c.fillText(line, S/2, 0.48*S);
+}
+
 function renderFace(now){
-  const S = state.size, mip = S===280;
+  if (state.sense !== 'nocompass') { drawFace(now); return; }
+  // no heading: the face looks at the highest of the skyline
+  const kept = state.heading;
+  state.heading = model.sky.indexOf(Math.max(...model.sky))/10;
+  drawFace(now);
+  state.heading = kept;
+}
+
+function drawFace(now){
+  const S = state.size, mip = S===280, aod = state.aod && !mip;
+  const live = state.sense !== 'nocompass', placed = state.sense !== 'noplace';
   if (face.width!==S){ face.width=S; face.height=S; face.style.imageRendering = mip ? 'pixelated' : 'auto'; }
   const c = fctx, col = h => mip ? snap(h) : h;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,S,S);
@@ -345,8 +394,9 @@ function renderFace(now){
   const Y = a => Math.max(yTop-0.035*S, yBase-(a-model.aBase)*vpx);
   const xToTheta = x => state.heading + (x-S/2)/ppd;
 
-  drawBands(c, S, xToTheta, Y, yBase, mip, S);
+  if (placed && model.known) drawBands(c, S, xToTheta, Y, yBase, mip, S, aod);
 
+  if (!aod) {
   // horizon
   c.strokeStyle=col('#2A3038'); c.lineWidth=1; c.beginPath(); c.moveTo(0,yBase+0.5); c.lineTo(S,yBase+0.5); c.stroke();
 
@@ -364,18 +414,22 @@ function renderFace(now){
       c.fillText(W8[dn], x, 0.808*S);
     }
   }
-  // caret
+  // caret: where 12 o'clock points
+  if (live) {
   c.fillStyle=col('#FFFFFF'); c.beginPath();
   c.moveTo(S/2, yBase+0.006*S); c.lineTo(S/2-0.016*S, yBase+0.034*S); c.lineTo(S/2+0.016*S, yBase+0.034*S); c.closePath();
   c.strokeStyle='#000'; c.lineWidth=Math.max(1,0.004*S); c.stroke(); c.fill();
+  }
   // heading readout
   c.font = `400 ${0.046*S}px "Ubuntu Mono"`; c.textAlign='center';
-  c.fillStyle = col('#C9D3DC');
+  c.fillStyle = col(live ? '#C9D3DC' : '#7C8792');
   c.fillText(`${W16[Math.round(norm(state.heading)/22.5)%16]} ${String(Math.round(norm(state.heading))%360).padStart(3,'0')}°`, S/2, 0.878*S);
 
   // other summits
-  const sel = pickPeak();
-  if (state.dots){
+  const sel = placed ? pickPeak() : null;
+  if (!placed) notice(c, S, col, 'No position', 'needs a GPS fix');
+  else if (!model.known) notice(c, S, col, 'No summits', 'none known here');
+  if (state.dots && placed){
     c.fillStyle = col('#7C8792');
     for (const v of model.vis){
       if (v===sel || v.tier>2) continue;
@@ -412,12 +466,18 @@ function renderFace(now){
     c.fillStyle = col('#FFB020'); c.strokeStyle='#000'; c.lineWidth=Math.max(1,0.0035*S); c.fill(); c.stroke();
   }
   model.sel = sel;
+  if (state.sense === 'old'){
+    c.font = `400 ${0.041*S}px "Ubuntu Mono"`; c.textAlign='center'; c.fillStyle = col('#7C8792');
+    c.fillText('position 14 h old', S/2, 0.925*S);
+  }
+  }
 
   // time with fixed digit cells
   const fs = 0.175*S, fB = `700 ${fs}px Ubuntu`, fR = `400 ${fs}px Ubuntu`, digits='0123456789'.split('');
   c.font = fB; const cb = Math.max(...digits.map(d=>c.measureText(d).width));
   c.font = fR; const cr = Math.max(...digits.map(d=>c.measureText(d).width)); const cw = c.measureText(':').width*1.15;
-  const hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+  const hour = state.h12 ? (now.getHours()+11)%12+1 : now.getHours();
+  const hh = String(hour).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
   let x = S/2 - (2*cb+cw+2*cr)/2; const ty = 0.27*S;
   c.textAlign='center'; c.textBaseline='alphabetic';
   c.font = fB; c.fillStyle = col('#FFFFFF'); for (const d of hh){ c.fillText(d, x+cb/2, ty); x+=cb; }
@@ -430,6 +490,7 @@ function renderFace(now){
   try { c.letterSpacing = '0px'; } catch(e){}
 
   c.restore();
+  if (aod) checker(c, S, Math.floor(now.getTime()/60000));
 }
 
 function renderStrip(){
@@ -475,7 +536,7 @@ function renderStrip(){
 function updateReadout(){
   const o = model.obs, s = model.sel;
   const ex = model.vpx/model.ppd;
-  let txt = `<b>${o.name}</b>  ${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}  eye ${o.h} m\n`;
+  let txt = `<b>${o.name}</b>  ${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}  eye ${o.h} m${o.raised === undefined ? '' : ` (raised from ${o.raised} to the model's ground)`}\n`;
   txt += `Named summits visible: <b>${model.vis.length}</b>   height stretch ×${ex.toFixed(1)}\n`;
   txt += s ? `Centre: <b>${s.name}</b> ${s.h} m, ${(s.d/1000).toFixed(1)} km, bearing ${s.b.toFixed(1)}°, ${s.ang>=0?'+':''}${s.ang.toFixed(2)}° above eye level`
            : `Centre: no named summit within ±${(state.fov*0.25).toFixed(0)}°`;
@@ -524,6 +585,9 @@ $('fov').oninput = e => { state.fov = +e.target.value; dirty = true; };
 $('exag').oninput = e => { state.exag = +e.target.value; state.autoV = false; $('autoV').checked = false; dirty = true; };
 $('autoV').onchange = e => { state.autoV = e.target.checked; dirty = true; };
 $('dots').onchange = e => { state.dots = e.target.checked; dirty = true; };
+$('aod').onchange = e => { state.aod = e.target.checked; dirty = true; };
+$('h12').onchange = e => { state.h12 = e.target.checked; dirty = true; };
+$('sense').onchange = e => { state.sense = e.target.value; dirty = true; };
 $('cadence').onchange = e => { state.cadence = e.target.checked; dirty = true; };
 $('shade').onchange = e => { state.shade = e.target.value; dirty = true; };
 $('fillMode').onchange = e => { state.fillMode = e.target.value; dirty = true; };

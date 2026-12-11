@@ -41,7 +41,8 @@ release build does not depend on any Premium-only file.
 | `design/` | the design record and the browser simulator |
 | `source/` | the face; the arithmetic in `source/utils/`, its tests in `source/tests/` |
 | `premium/` | what only Premium has |
-| `resources/`, `resources-round-*/` | strings, properties, drawables, and the fonts for each screen |
+| `resources/`, `resources-round-*/` | strings, properties, drawables, the terrain, and the fonts for each screen |
+| `capture/`, `graphics.jungle` | the build that takes pictures: a fixed time, place and heading |
 | `tools/` | the checks and generators `make` runs |
 
 ## The design and the simulator
@@ -49,3 +50,15 @@ release build does not depend on any Premium-only file.
 A change to the design changes [`design/DESIGN.md`](../design/DESIGN.md) and
 [`design/demo/panorama.html`](../design/demo/panorama.html) in the same commit, with the version in
 both. The document's values win; where it is silent, the simulator does.
+
+The simulator also holds the one list of summits. `make terrain` runs its script in Node and writes
+what the watch needs, `resources/terrain/`, and what the unit tests compare the watch with,
+`source/tests/Golden.mc`; `make check-terrain` fails when either is out of date.
+
+## The watchdog
+
+A watch face may run 240,000 instructions in one call, and is ended when it runs more. Unit tests have
+no such limit, so they do not show it. Drawing takes up to 120,000, at the widest field of view; the
+work on a new skyline is cut into slices by the estimates in `source/utils/Skyline.mc`
+([`design/DESIGN.md`](../design/DESIGN.md), section 12.4). A change to either is to be measured: run
+the work in a loop in one update, print each turn, and see how many fit before the watchdog.

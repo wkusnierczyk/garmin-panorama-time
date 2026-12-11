@@ -1,8 +1,8 @@
 # Panorama Time. Design
 
-Status: Design exploration  
-Version: 0.2  
-Date: 2026-12-10  
+Status: In development  
+Version: 0.4  
+Date: 2026-12-11  
 Owner: Wacek  
 Platform: Garmin Connect IQ watch face, Monkey C  
 Reference simulator: [`design/demo/panorama.html`](demo/panorama.html), published at https://claude.ai/artifact/9nkvfKLi2JgmpL6H58eN4n
@@ -65,6 +65,7 @@ with 64 colours (fenix 7X). AMOLED is the target; MIP only where it works (§6.4
 | Compass ticks | from 0.727 (horizon + 0.012), down to 0.03 long |
 | Compass letters | baseline 0.808 |
 | Heading readout | baseline 0.878 |
+| Age of an old position | baseline 0.925 |
 
 The panorama band sits where the round screen is widest (half-width at y = 0.715 is 0.458 S), so
 almost the full diameter shows terrain.
@@ -79,7 +80,8 @@ almost the full diameter shows terrain.
 - Colours: hours #FFFFFF, colon #58626D, minutes #A3B9CF (the mid-distance ridge colour, tying the
   time to the panorama).
 - **Date**: `THU 12 NOV`, Ubuntu Medium 0.04 S, #7C8792, letter spacing 0.004 S, centred.
-- 12-hour mode is not designed yet (§15).
+- **12-hour time**, when the watch is set to it: 01 to 12, zero-padded too, so that nothing moves at
+  ten o'clock, and no AM or PM. A working answer, to confirm (§15).
 
 ## 5. Panorama
 
@@ -94,7 +96,8 @@ Real panoramas are flat. From Zumikon the Glarus Alps rise about 3° above eye l
 about 20 px at true scale. The height is stretched:
 
 - **Auto-fit (default)**: the highest point of the skyline over the **full 360°** reaches y = 0.505 S,
-  the lowest sits on the horizon line. Fitting over 360° keeps the scale constant as the heading
+  the lowest sits on the horizon line. The two are taken as at least 1° apart, for a place so high that
+  nothing rises above the plain's horizon. Fitting over 360° keeps the scale constant as the heading
   changes, so the terrain does not swell or shrink while turning. The stretch this gives (vertical
   px per degree ÷ horizontal px per degree) was ×4.8 from Zumikon and ×3.5 from Rigi Kulm.
 - **Manual**: the stretch set directly, ×1 to ×10 of the horizontal scale.
@@ -208,7 +211,8 @@ the gap between neighbouring summits. Replacing it is the first open question (�
 | Horizon line | #2A3038 |
 | Compass ticks | #4A5058, 45° #8A939C |
 | Compass letters | #8A939C, N #FF5A4E |
-| Heading readout | #C9D3DC |
+| Heading readout | #C9D3DC, #7C8792 without a heading |
+| Age of an old position | #7C8792 |
 
 Terrain palettes, interpolated by t (§6.2), RGB:
 
@@ -243,6 +247,9 @@ off by a kilometre or more.
   `R_eff = R / (1 − k)`, k = 0.13.
 - A cone's contribution is taken at its point of closest approach to the ray, which is where the
   maximum angle lies for slopes much steeper than the viewing angle.
+- **The eye is never below the model's ground**, the highest cone or dome the place stands on. The
+  cones' feet fill the valleys (Glarus, at 480 m, is under one that is 1319 m high there), and from inside a cone its slopes stand
+  up like walls all round. A valley's view is therefore drawn from higher up than it is.
 - Summits closer than 300 m or farther than 260 km are ignored.
 - A summit is **visible**, and can be labelled, if its own elevation angle is within 0.03° of the
   skyline at its bearing (nothing in front is higher).
@@ -289,7 +296,8 @@ the ambient view; the app is for identification.
 
 ## 12. Device constraints
 
-All **to verify** before building (spikes, §15):
+The expectations below were written before building. What the SDK's documentation settles, and what
+still needs a watch, follows in §12.1.
 
 | Topic | Expectation | Consequence |
 |:--|:--|:--|
@@ -297,14 +305,67 @@ All **to verify** before building (spikes, §15):
 | Heading | readable from a watch face, but possibly stale or unavailable in low-power mode | if unusable, a glance or widget rotates live, or the face shows a fixed direction |
 | Position | a watch face cannot start GPS; it reads the last known position | detect a stale fix and say so rather than draw the wrong valley |
 | Background data | a background service can fetch data periodically (at most every 5 minutes), with a small size limit (about 8 KB, as noted for Dayline) | constrains the skyline payload (§13) |
-| Always-on (AMOLED) | at most 10% of pixels lit, no pixel lit for more than 3 minutes | ridge lines only, shifted against burn-in; not designed yet |
+| Always-on (AMOLED) | at most 10% of pixels lit, no pixel lit for more than 3 minutes | ridge lines only, with a mask against burn-in (§12.2) |
+
+### 12.1 What a watch face may read
+
+Documented in SDK 9.3.0:
+
+- **Heading**: only `Activity.getActivityInfo().currentHeading`, in radians from true north, which
+  may be empty. `Toybox.Sensor` is closed to watch faces.
+- **Position**: `Position.getInfo()`, with the `Positioning` permission, gives the last known one
+  with its time. `enableLocationEvents()`, which would start GPS, is for apps and widgets.
+- **Network**: `Communications` needs the `Background` permission in a watch face.
+- **Timers** end a watch face when started in low power, so the face uses none.
+
+To measure on a watch: whether the heading is filled in on a face and how fresh it is when the wrist
+comes up, the same in always-on, and how old the position gets in a day without an activity.
+
+### 12.2 Always-on
+
+- The time, the date and the **ridge lines** alone, 2 px thick; the bands are black and only hide what
+  is behind them. No label, dots, compass or horizon line: they would show a heading long gone.
+- The ridges keep the heading from when the face was last awake.
+- **Every other pixel is black**, in a checkerboard, and the other half the next minute. So no pixel is
+  lit two minutes running, where three are allowed, and only half of what is drawn is lit. Measured
+  in the Connect IQ simulator from Zumikon, 416 px: 3.7% of the pixels lit, 2.4% of the luminance.
+- Nothing at all is drawn while the display is off.
+
+### 12.3 When the watch does not know
+
+| What is missing | What the face shows |
+|:--|:--|
+| Heading | the direction of the highest of the skyline, without the caret, the readout in #7C8792 |
+| Position, and none kept from before | `No position`, `needs a GPS fix` in the label's place; the compass still works |
+| Any known summit within 260 km | `No summits`, `none known here` |
+| A fresh position: 6 hours old or more | all of it, and `position 14 h old` (from 48 hours on in days, `position 3 d old`) |
+| The position's time | all of it, and `position age unknown` |
+
+The face keeps the last position it was given, since the watch can forget it.
+
+### 12.4 Working out the skyline on the watch
+
+A watch face may run 240,000 instructions in one call, and the skyline of §10.2 takes two to three
+million. So the face works it out in slices, one an update while awake, and asks for the next update at
+once: about a second in the simulator for the first skyline, three for one that replaces another. Until
+then it draws the old one, or none.
+
+- Directions are 0.5° apart rather than 0.1°, and each cone's top goes into the nearest of them, so
+  that no summit is cut off between two.
+- A new skyline is worked out when the position is more than 1 km from the old one's, or its height more
+  than 100 m; one that has been started is finished first.
+- **The height is the position's own**, from the same fix. The barometer's is the height now: with a fix
+  from a summit, read in the valley, it would put the eye inside the mountain. Without a height, the
+  model's ground.
+- The unit tests hold the result to the simulator's, from Zumikon, Rigi Kulm, Säntis and Glarus.
 
 ## 13. Terrain data for the real face
 
 Two paths:
 
-1. **On the watch, the simulator's model**: an embedded peak list and the cone model, computed once
+1. **On the watch, the simulator's model** (built, §12.4): an embedded peak list and the cone model, computed once
    per location change (about 100 summits × 720 directions: cheap). Approximate, works offline.
+   **Not for release**: its summits are unchecked and its ridges made up (§10.3).
 2. **Off the watch, a real elevation model (preferred)**: a service computes the 360° skyline from a
    DEM and returns it to the face's background service when the watch has moved more than about
    1 km.
@@ -330,6 +391,9 @@ The same script that computes the skyline for the service can feed real skylines
 | Vertical scale | auto-fit, or ×1 to ×10 | auto-fit | maybe |
 | Depth shading | daylight haze, night | daylight haze | maybe (or by time of day) |
 | Layers | filled, ridge lines only | filled | yes |
+| Always-on | on, off | off | no (simulation only) |
+| 12-hour time | on, off | off | no (the watch's own setting) |
+| Watch knows | position and heading, an old position, no heading, no position | all | no (simulation only) |
 | Haze distance | 15 to 200 km | 50 km | maybe |
 | Other summits as dots | on, off | on | yes |
 | 1 Hz refresh | on, off | off | no (simulation only) |
@@ -341,11 +405,13 @@ The same script that computes the skyline for the service can feed real skylines
 |:--|:--|:--|
 | Label rule | Open, first | replace §7.1 with a confidence rule, several labels, or both; add compass-error and wrist-yaw sliders to the simulator to see when the label goes wrong |
 | Real terrain in the simulator | Open | compute real skylines from a DEM for the presets (needs network access to the DEM, e.g. run from Claude Code locally) and embed them |
-| Heading, position, background limits | Spike | §12; decides whether the face shows the heading's view at all, or a fixed one |
+| Heading and position on the watch | Spike, on the watch | §12.1; decides whether the face shows the heading's view at all, or a fixed one |
 | Skyline service | Open | where it runs, the payload format (§13) |
-| Always-on mode | Open | ridge lines only, burn-in shift, lit-pixel budget |
-| MIP | Open | grey ramp collapses depth; line weight or dithering, or AMOLED only |
-| 12-hour time | Open | not designed |
+| Always-on mode | Working answer | §12.2; to confirm on the watch, worn for a day |
+| MIP | Open | grey ramp collapses depth; line weight or dithering. AMOLED only until then |
+| 12-hour time | Working answer | §4: zero-padded, no AM or PM |
+| An old position | Working answer | §12.3: said from 6 hours on, and the skyline still drawn |
+| No heading | Working answer | §12.3: the highest of the skyline; or a direction the wearer sets? |
 | Day and night | Open | switch shading by sunrise and sunset? |
 | Peakfinder app | Later | §11 |
 
@@ -362,12 +428,14 @@ The same script that computes the skyline for the service can feed real skylines
 | Daylight haze by default | puts the weight on the distant Alps |
 | Snow above 2600 m | the high Alps read as high at a glance |
 | Fixed digit cells | no digit jitter (owner's standing rule) |
+| Always-on through a checkerboard | the time's strokes are too thick to shift clear of themselves; a mask needs no second set of fonts |
+| An old position is said, not hidden | the skyline is right if the wearer has not moved, and only they know |
 | MIP terrain snaps to greys | snapping each channel turned dark blue-greys into navy |
 | The label names the summit, its height and distance | height alone does not say whether it is the near or the far one |
 
 ## 17. Appendix A. Fixed values
 
-As used by the simulator v0.2. Sizes and positions in fractions of S.
+As used by the simulator v0.4. Sizes and positions in fractions of S.
 
 ```json
 {
@@ -385,6 +453,8 @@ As used by the simulator v0.2. Sizes and positions in fractions of S.
   "compass": {"tickStart": 0.012, "tickLen": [0.011, 0.02, 0.03], "tickWidth": 0.0033,
               "letterSize": 0.042, "letterBaseline": 0.808, "readoutSize": 0.046, "readoutBaseline": 0.878},
   "dots": {"radius": 0.0045, "offset": 0.016},
+  "alwaysOn": {"ridgeLinePx": 2, "mask": "checkerboard, swapped every minute"},
+  "position": {"oldAfterHours": 6, "ageBaseline": 0.925, "ageSize": 0.041, "newSkylineAfterM": [1000, 100]},
   "model": {"plainM": 450, "refraction": 0.13, "azimuthStepDeg": 0.1, "rangeM": [300, 260000],
             "slope": {"above2500": 0.5, "above1500": 0.4, "below": 0.13}, "domeBelowM": 1500,
             "visibilityToleranceDeg": 0.03}

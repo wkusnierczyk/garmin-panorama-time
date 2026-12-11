@@ -114,7 +114,7 @@ BUILD_FLAGS  := -w -y "$(DEV_KEY)" -d $(DEVICE) -f "$(JUNGLES)" $(if $(RELEASE),
 TEST_FLAGS   := -w -y "$(DEV_KEY)" -d $(DEVICE) -f "$(JUNGLES)" --unit-test
 EXPORT_FLAGS := -e -r -w -y "$(DEV_KEY)" -f "$(JUNGLES)"
 
-.PHONY: all build sim run test sideload export fonts font-sources check-fonts icons check-icons \
+.PHONY: all build sim run test sideload export fonts font-sources check-fonts terrain check-terrain icons check-icons \
         check check-manifests check-lite test-sideload \
         check-ttf2bmp check-garmin-font-scaler check-garmin-graphics-generator clean help check-help
 
@@ -306,6 +306,17 @@ check-fonts:
 	@echo "Checking the fonts..."
 	@python3 tools/check-font-config.py
 
+# The watch's terrain and the unit tests' golden values come from the design's simulator, which
+# holds the one peak list. Plain Node, no packages.
+## Regenerate resources/terrain/ and the golden values from the design's simulator (needs Node)
+terrain:
+	@node tools/from-simulator.mjs
+
+## Check that the terrain and the golden values are the simulator's (needs Node)
+check-terrain:
+	@echo "Checking the terrain and the golden values..."
+	@node tools/from-simulator.mjs --check
+
 # The launcher icons: their size is a per-device property, so the icons and the per-product
 # mapping in monkey.jungle are generated from the manifest and the device definitions by
 # garmin-graphics-generator's icons command, with tools/launcher_icon.py drawing. The store
@@ -364,9 +375,9 @@ test-sideload:
 	@echo "Testing the device log step of sideload..."
 	@python3 tools/test-sideload.py
 
-# Every check that needs no SDK, so it runs on a bare clone.
-## Run the consistency checks: the manifests, the fonts, the tests of the tools, and the help
-check: check-manifests check-fonts test-sideload check-help
+# Every check that needs no SDK, so it runs on a bare clone (with Node, for check-terrain).
+## Run the consistency checks: the manifests, the fonts, the terrain, the tests of the tools, and the help
+check: check-manifests check-fonts check-terrain test-sideload check-help
 
 ## Remove build output
 clean:

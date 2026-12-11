@@ -9,3 +9,6 @@ read `## X.Y.Z -- YYYY-MM-DD`, which `tools/release-notes.py` parses.
 
 - The project: two editions, Lite and Premium, from one source tree, for every round AMOLED watch on
   Connect IQ 5 or newer.
+- The face: the time and the date, the skyline ahead in ten shades of distance, the summit ahead with
+  its name, height and distance, the other summits as dots, and a compass. Ridge lines alone in
+  always-on. It says when it has no position, or an old one. The skyline is synthetic.
