@@ -108,6 +108,8 @@ class UtilsTest {
         Test.assertMessage(here.isAwayFrom(4733100, 862400, 500), "160 m down");
         here.height = null;
         Test.assertMessage(!here.isAwayFrom(4733100, 862400, 500), "a height it does not know");
+        here.height = 660;
+        Test.assertMessage(here.isAwayFrom(4733100, 862400, null), "a height known only now");
         return true;
     }
 
@@ -116,6 +118,7 @@ class UtilsTest {
         var kept = new Place(4733100, 862400, 660, 1000000);
         Test.assertMessage(!kept.isOlderThan(new Place(4733110, 862410, 665, 1000001)), "a second later");
         Test.assertMessage(kept.isOlderThan(new Place(4733110, 862410, 665, 1000700)), "ten minutes later");
+        Test.assertMessage(kept.isOlderThan(new Place(4733110, 862410, 665, 900000)), "a day before: the watch's word");
         Test.assertMessage(kept.isOlderThan(new Place(4733300, 862400, 660, 1000001)), "220 m away");
         Test.assertMessage(kept.isOlderThan(new Place(4733100, 862400, 680, 1000001)), "20 m up");
         Test.assertMessage(!kept.isOlderThan(new Place(4733100, 862400, null, null)), "nothing known of it");

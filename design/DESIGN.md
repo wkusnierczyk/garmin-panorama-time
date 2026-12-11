@@ -1,7 +1,7 @@
 # Panorama Time. Design
 
 Status: In development  
-Version: 0.3  
+Version: 0.4  
 Date: 2026-12-11  
 Owner: Wacek  
 Platform: Garmin Connect IQ watch face, Monkey C  
@@ -96,7 +96,8 @@ Real panoramas are flat. From Zumikon the Glarus Alps rise about 3° above eye l
 about 20 px at true scale. The height is stretched:
 
 - **Auto-fit (default)**: the highest point of the skyline over the **full 360°** reaches y = 0.505 S,
-  the lowest sits on the horizon line. Fitting over 360° keeps the scale constant as the heading
+  the lowest sits on the horizon line. The two are taken as at least 1° apart, for a place so high that
+  nothing rises above the plain's horizon. Fitting over 360° keeps the scale constant as the heading
   changes, so the terrain does not swell or shrink while turning. The stretch this gives (vertical
   px per degree ÷ horizontal px per degree) was ×4.8 from Zumikon and ×3.5 from Rigi Kulm.
 - **Manual**: the stretch set directly, ×1 to ×10 of the horizontal scale.
@@ -246,6 +247,9 @@ off by a kilometre or more.
   `R_eff = R / (1 − k)`, k = 0.13.
 - A cone's contribution is taken at its point of closest approach to the ray, which is where the
   maximum angle lies for slopes much steeper than the viewing angle.
+- **The eye is never below the model's ground**, the highest cone or dome the place stands on. The
+  cones' feet fill the valleys (Glarus, at 480 m, is under one that is 1319 m high there), and from inside a cone its slopes stand
+  up like walls all round. A valley's view is therefore drawn from higher up than it is.
 - Summits closer than 300 m or farther than 260 km are ignored.
 - A summit is **visible**, and can be labelled, if its own elevation angle is within 0.03° of the
   skyline at its bearing (nothing in front is higher).
@@ -349,8 +353,11 @@ then it draws the old one, or none.
 - Directions are 0.5° apart rather than 0.1°, and each cone's top goes into the nearest of them, so
   that no summit is cut off between two.
 - A new skyline is worked out when the position is more than 1 km from the old one's, or its height more
-  than 100 m. The height is the watch's own.
-- The unit tests hold the result to the simulator's, from Zumikon, Rigi Kulm and Säntis.
+  than 100 m; one that has been started is finished first.
+- **The height is the position's own**, from the same fix. The barometer's is the height now: with a fix
+  from a summit, read in the valley, it would put the eye inside the mountain. Without a height, the
+  model's ground.
+- The unit tests hold the result to the simulator's, from Zumikon, Rigi Kulm, Säntis and Glarus.
 
 ## 13. Terrain data for the real face
 
@@ -428,7 +435,7 @@ The same script that computes the skyline for the service can feed real skylines
 
 ## 17. Appendix A. Fixed values
 
-As used by the simulator v0.3. Sizes and positions in fractions of S.
+As used by the simulator v0.4. Sizes and positions in fractions of S.
 
 ```json
 {

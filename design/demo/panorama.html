@@ -47,7 +47,7 @@
 </head>
 <body>
 <main>
-  <h1>Panorama Time <span style="color:var(--dim);font-weight:400">· watch face simulator v0.3</span></h1>
+  <h1>Panorama Time <span style="color:var(--dim);font-weight:400">· watch face simulator v0.4</span></h1>
   <p class="sub">The Alpine skyline you would see from where you stand, facing where the watch's 12 o'clock points. The peak nearest the centre line is named, with its height.</p>
 
   <div class="top">
@@ -127,6 +127,7 @@
         <li><b>Not real terrain.</b> About 80 named summits, with coordinates and heights written from general knowledge and not checked against a map. Each is modelled as a cone, plus randomly placed sub-summits (fixed per peak) so the ranges get ridges rather than spikes. The ridge shape between summits is made up.</li>
         <li>For every 0.1° of azimuth, the highest elevation angle wins, after earth curvature and refraction (k = 0.13). A summit is named only if nothing in front hides it.</li>
         <li><b>Depth shading.</b> The terrain is split into 10 distance bands (0–6, 6–12, 12–20, 20–30, 30–45, 45–65, 65–90, 90–125, 125–170 and 170+ km), drawn back to front so nearer ranges hide farther ones. Each band's colour is blended toward the sky by aerial perspective, t = 1 − e<sup>−d/L</sup>, where L is the haze distance: by day, distant ranges turn paler; at night they fade into black. Ridges above 2600 m are drawn as snow.</li>
+        <li>The cones' feet fill the valleys. The eye is never below the model's ground: from a valley floor, the view is from that much higher up.</li>
         <li>Real panoramas are flat: the Glarus Alps from Zumikon rise about 3°. The height is stretched (readout shows by how much) so the face reads at a glance.</li>
       </ul>
     </section>
@@ -196,6 +197,7 @@ const PRESETS = [
   {name:'Rigi Kulm', lat:47.0565, lon:8.4851, h:1800, hdg:170},
   {name:'Pilatus', lat:46.9786, lon:8.2486, h:2130, hdg:150},
   {name:'Säntis', lat:47.2494, lon:9.3433, h:2505, hdg:220},
+  {name:'Glarus, in the valley', lat:47.0404, lon:9.0680, h:480, hdg:220},
 ];
 
 // ---------- terrain elements ----------
@@ -229,7 +231,18 @@ const idx = th => Math.round(norm(th)*10) % N;
 
 // ---------- skyline model ----------
 let model = null;
-function compute(obs){
+// the model's own ground at a place: the highest cone or dome it stands on
+function ground(lat, lon){
+  let g = BASE;
+  for (const e of ELEMENTS){
+    const rx = (e.h-BASE)/e.s, {d} = bd(lat,lon,e.lat,e.lon);
+    if (d < rx) g = Math.max(g, e.dome ? BASE + (e.h-BASE)*Math.pow(1-(d/rx)**2, 1.5) : e.h - e.s*d);
+  }
+  return Math.ceil(g);
+}
+function compute(given){
+  // the eye is never under the model's ground: inside a cone its slopes would stand like walls
+  const g = ground(given.lat, given.lon), obs = g > given.h ? {...given, h:g, raised:given.h} : given;
   const baseAng = obs.h > BASE+1 ? -Math.sqrt(2*(obs.h-BASE)/REFF)*R2D : 0;
   const sky = new Float32Array(N).fill(baseAng);
   const band = BANDS.map((_,k) => ({a:new Float32Array(N).fill(k===0 ? baseAng : -90), h:new Float32Array(N)}));
@@ -265,7 +278,7 @@ function compute(obs){
   for (let j=0;j<N;j++){ if (sky[j]<aMin) aMin=sky[j]; if (sky[j]>aMax) aMax=sky[j]; }
   // whether any summit is within range at all; without one there is only a plain
   const known = ELEMENTS.some(e => { const {d} = bd(obs.lat,obs.lon,e.lat,e.lon); return d >= 300 && d <= 260000; });
-  model = {obs, sky, band, vis, aBase: aMin-0.05, aMax, known};
+  model = {obs, sky, band, vis, aBase: aMin-0.05, aMax: Math.max(aMax, aMin+0.95), known};
 }
 
 // ---------- state ----------
@@ -361,7 +374,7 @@ function renderFace(now){
   if (state.sense !== 'nocompass') { drawFace(now); return; }
   // no heading: the face looks at the highest of the skyline
   const kept = state.heading;
-  state.heading = model.sky.indexOf(model.aMax)/10;
+  state.heading = model.sky.indexOf(Math.max(...model.sky))/10;
   drawFace(now);
   state.heading = kept;
 }
@@ -523,7 +536,7 @@ function renderStrip(){
 function updateReadout(){
   const o = model.obs, s = model.sel;
   const ex = model.vpx/model.ppd;
-  let txt = `<b>${o.name}</b>  ${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}  eye ${o.h} m\n`;
+  let txt = `<b>${o.name}</b>  ${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}  eye ${o.h} m${o.raised === undefined ? '' : ` (raised from ${o.raised} to the model's ground)`}\n`;
   txt += `Named summits visible: <b>${model.vis.length}</b>   height stretch ×${ex.toFixed(1)}\n`;
   txt += s ? `Centre: <b>${s.name}</b> ${s.h} m, ${(s.d/1000).toFixed(1)} km, bearing ${s.b.toFixed(1)}°, ${s.ang>=0?'+':''}${s.ang.toFixed(2)}° above eye level`
            : `Centre: no named summit within ±${(state.fov*0.25).toFixed(0)}°`;

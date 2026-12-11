@@ -3,6 +3,9 @@ import Toybox.Lang;
 
 // What one capture build shows. A tool that takes pictures writes its own copy of this file over a
 // copy of the tree; this one is for building the capture by hand.
+//
+// The face keeps the last place it was given in storage, and shows it when there is none: a frame
+// without a place needs a simulator that has shown none before.
 module Frame {
 
     // Local time, seconds since 1970-01-01 00:00 as if UTC: Thursday 2026-11-12 10:09.

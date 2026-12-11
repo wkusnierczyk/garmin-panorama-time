@@ -37,7 +37,7 @@ const json = values => JSON.stringify(values).replace(/(([^,]*,){16})/g, '$1\n')
 
 // ---- golden values --------------------------------------------------------------------------
 const STEP = 5;                                        // simulator samples per watch column: 0.5 degrees
-const PLACES = ['Zumikon', 'Rigi Kulm', 'Säntis'];
+const PLACES = ['Zumikon', 'Rigi Kulm', 'Säntis', 'Glarus, in the valley'];
 const f = (v, n = 4) => (Object.is(v, -0) ? 0 : v).toFixed(n);
 const list = (values, type, width = 12) => {
   const lines = [];
@@ -68,7 +68,7 @@ function golden(name) {
     if (d < 300 || d > 260000) return null;
     const v = m.vis.find(x => x.name === q[0]);
     const R = 6371000 / (1 - 0.13);
-    const ang = Math.atan2(q[3] - d * d / (2 * R) - p.h, d) * 180 / Math.PI;
+    const ang = Math.atan2(q[3] - d * d / (2 * R) - m.obs.h, d) * 180 / Math.PI;
     const margin = ang - (m.sky[Math.round(b * 10) % N] - 0.03);
     return Math.abs(margin) < 0.02 ? null : [i, v ? 1 : 0, f(b, 3), f(ang, 3), Math.round(d)];
   }).filter(Boolean);
@@ -80,10 +80,12 @@ function golden(name) {
     if (at(h - 0.1) !== here || at(h + 0.1) !== here) continue;
     picks.push(h, here === null ? -1 : PEAKS.findIndex(q => q[0] === here));
   }
-  const id = name.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
+  const id = name.split(',')[0].normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
   return `
     // ${name}
     const ${id}_PLACE = [${Math.round(p.lat * 1e5)}, ${Math.round(p.lon * 1e5)}, ${p.h}] as Array<Number>;
+    // The eye's height, raised to the model's ground if the place's is below it.
+    const ${id}_EYE = ${m.obs.h};
     // The skyline's lowest angle less 0.05, and its highest.
     const ${id}_RANGE = [${f(m.aBase)}, ${f(m.aMax)}] as Array<Float>;
     // Columns, and for each its skyline, its nearest band and whether it is snow.
