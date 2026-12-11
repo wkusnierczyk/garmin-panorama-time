@@ -15,6 +15,18 @@ function liteIsNotPremium(logger as Test.Logger) as Boolean {
 }
 
 
+(:test :dev)
+function devIsEitherByItsSwitch(logger as Test.Logger) as Boolean {
+    var before = Edition.isPremium();
+    DevSwitch.turn(DevSwitch.PREMIUM);
+    var after = Edition.isPremium();
+    DevSwitch.turn(DevSwitch.PREMIUM);
+    Test.assertMessage(before != after, "the switch turns the edition");
+    Test.assertEqualMessage(Application.loadResource(Rez.Strings.AppName), "Panorama Time Dev", "the development build's name");
+    return true;
+}
+
+
 (:test :premium)
 function premiumIsPremium(logger as Test.Logger) as Boolean {
     Test.assertMessage(Edition.isPremium(), "the Premium build is always Premium");

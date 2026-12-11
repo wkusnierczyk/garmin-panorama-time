@@ -13,7 +13,7 @@ design, not to tell what can be seen from a place. Real terrain comes before any
 ## Build
 
 ```sh
-make build      # PanoramaTime.prg, Lite, for the epix Pro (Gen 2) 47 mm
+make build      # PanoramaTimeDev.prg, the development build, for the epix Pro (Gen 2) 47 mm
 make sideload   # build for the watch connected by USB and copy it over
 make help       # every target and variable
 ```

@@ -19,13 +19,13 @@ DEV_KEY  ?= $(if $(MAIN_CHECKOUT),$(MAIN_CHECKOUT),.)/../garmin-keys/developer_k
 DEVICE   ?= epix2pro47mm
 
 # Which edition. It picks the jungle, the manifest (and so the application id) and the output
-# name, so the two never overwrite each other. Lite is the default, so a slip never builds the
-# paid one. From the command line only: an EDITION exported in the shell would otherwise
-# silently build another app.
-## lite, the free edition, or premium, the paid one
-EDITION ?= lite
+# name, so that none overwrites another. The development build is the default: a slip never
+# builds a store edition. From the command line only: an EDITION exported in the shell would
+# otherwise silently build another app.
+## dev, the development build, lite, the free edition, or premium, the paid one
+EDITION ?= dev
 ifneq ($(findstring environment,$(origin EDITION)),)
-  override EDITION := lite
+  override EDITION := dev
 endif
 ifeq ($(EDITION),lite)
   MANIFEST := manifest.xml
@@ -33,8 +33,11 @@ ifeq ($(EDITION),lite)
 else ifeq ($(EDITION),premium)
   MANIFEST := manifest-premium.xml
   APP := PanoramaTimePremium
+else ifeq ($(EDITION),dev)
+  MANIFEST := manifest-dev.xml
+  APP := PanoramaTimeDev
 else
-  $(error EDITION must be lite or premium, not "$(EDITION)")
+  $(error EDITION must be lite, premium or dev, not "$(EDITION)")
 endif
 # The edition's jungle comes last, always: it appends its exclusions (monkey.jungle).
 JUNGLES := monkey.jungle;$(EDITION).jungle
@@ -178,7 +181,7 @@ BACKOFF ?= 5
 # The device is read off the watch rather than assumed: a .prg built for another product
 # installs without complaint and fails once the watch runs it. An explicit DEVICE must be the
 # watch identified, or, if the watch answers but cannot be identified, is built for as asked.
-## Build for the connected watch, or for DEVICE if it cannot be identified, and copy it over USB, retrying with backoff (MTP; brew install libmtp) [DEVICE EDITION DEV_KEY WAIT EVERY TRIES BACKOFF CIQ_HOME]
+## Build for the connected watch, or for DEVICE if it cannot be identified, and copy it over USB, retrying with backoff; for the development build, also create its log file (MTP; brew install libmtp) [DEVICE EDITION DEV_KEY WAIT EVERY TRIES BACKOFF CIQ_HOME]
 sideload:
 	$(require_sdk)
 	$(require_key)
@@ -210,6 +213,17 @@ sideload:
 	  test $$n -lt $(TRIES) || { echo "Install failed after $(TRIES) attempts."; exit 1; }; \
 	  echo "Install attempt $$n of $(TRIES) failed; trying again in $${gap}s."; \
 	  sleep $$gap; n=$$((n+1)); gap=$$((gap*2)); \
+	done; \
+	test "$(EDITION)" = dev || exit 0; \
+	n=1; gap=$(BACKOFF); \
+	while :; do \
+	  tools/sideload.sh log "$(APP).TXT" && rc=0 || rc=$$?; \
+	  test $$rc -ne 0 || break; \
+	  test $$rc -eq 2 || { echo "$(OUTPUT) is installed, but its log file was not created (above)."; exit 1; }; \
+	  test $$n -lt $(TRIES) || { \
+	    echo "$(OUTPUT) is installed, but the watch did not answer for its log file after $(TRIES) attempts."; exit 1; }; \
+	  echo "Log attempt $$n of $(TRIES) failed; trying again in $${gap}s."; \
+	  sleep $$gap; n=$$((n+1)); gap=$$((gap*2)); \
 	done
 
 # The store bundle: one signed .iq with a .prg for every product the manifest names. The old
@@ -217,8 +231,10 @@ sideload:
 # taken from. monkeyc's exit status crosses the pipe as a sentinel awk exits with.
 EXPORT_STATUS := __monkeyc_status__:
 
-## Build the signed .iq store bundle for EDITION [EDITION DEV_KEY EXPORT_DIR]
+## Build the signed .iq store bundle for EDITION, lite or premium [EDITION DEV_KEY EXPORT_DIR]
 export:
+	@test "$(EDITION)" != dev || { \
+	  echo "Name a store edition:  make export EDITION=lite  or  make export EDITION=premium"; exit 1; }
 	@test -n "$(APP_VERSION)" || { echo "No MAJOR.MINOR.PATCH application version found in $(MANIFEST)."; exit 1; }
 	@python3 tools/check-manifests.py >/dev/null || { \
 	  echo "The manifests fail make check-manifests: run it for the details."; exit 1; }
@@ -379,7 +395,7 @@ check-icons:
 	@$(ICONS_TOOL) icons $(ICONS_README) --check
 	@"$(GRAPHICS_PYTHON)" tools/launcher_icon.py check
 
-## Check that the two manifests carry their pinned ids and agree on everything else
+## Check that the three manifests carry their pinned ids and agree on everything else
 check-manifests:
 	@echo "Checking the manifests..."
 	@python3 tools/check-manifests.py
@@ -414,7 +430,7 @@ check: check-manifests check-fonts check-terrain check-licence check-settings te
 ## Remove build output
 clean:
 	@rm -rf PanoramaTime*.prg PanoramaTime*-settings.json test_build* *.debug.xml gen/ internal-mir/ external-mir/ export/ bin/ \
-	  lite/resources-stamp premium/resources-stamp
+	  lite/resources-stamp premium/resources-stamp dev/resources-stamp
 	@echo "Clean complete."
 
 ## List the targets and the variables

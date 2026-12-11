@@ -23,5 +23,6 @@ Every round AMOLED watch on Connect IQ 5 or newer: 51 products.
 
 ## Changing the list
 
-Edit `manifest.xml`, copy the change to `manifest-premium.xml` (`make check-manifests`), download the
-new products' definitions in the SDK manager, and run `make check-fonts`.
+Edit `manifest.xml`, copy the change to `manifest-premium.xml` and `manifest-dev.xml` (`make
+check-manifests`), download the new products' definitions in the SDK manager, and run `make icons` and
+`make check-fonts`.

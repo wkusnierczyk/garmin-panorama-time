@@ -7,7 +7,8 @@ broken icon.
 
 ```sh
 make help                        # every target and variable
-make build                       # PanoramaTime.prg, Lite, for the epix Pro (Gen 2) 47 mm
+make build                       # PanoramaTimeDev.prg, for the epix Pro (Gen 2) 47 mm
+make build EDITION=lite          # PanoramaTime.prg
 make build EDITION=premium DEVICE=fr965
 make run                         # build and load into the simulator
 make test                        # the unit tests, in the simulator; one EDITION at a time
@@ -21,13 +22,14 @@ SDK's documentation says how to make one. The key never enters the repository.
 
 ## Editions
 
-One source tree builds two apps, each with its own manifest, application id and name.
+One source tree builds three apps, each with its own manifest, application id and name: the two store
+editions, and the development build, which is what `make build` makes.
 
-| | Lite | Premium |
-|:--|:--|:--|
-| Jungles | `monkey.jungle;lite.jungle` | `monkey.jungle;premium.jungle` |
-| Manifest | `manifest.xml` | `manifest-premium.xml` |
-| Adds | | `premium/source`, `premium/resources-base` |
+| | Lite | Premium | Development |
+|:--|:--|:--|:--|
+| Jungles | `monkey.jungle;lite.jungle` | `monkey.jungle;premium.jungle` | `monkey.jungle;dev.jungle` |
+| Manifest | `manifest.xml` | `manifest-premium.xml` | `manifest-dev.xml` |
+| Adds | | `premium/source`, `premium/resources-base` | Premium's, `dev/source`, `dev/resources-base` |
 
 `monkey.jungle` holds what they share and names no manifest, so it does not build alone. Code asks
 `Edition.isPremium()`. The settings are Premium's, listed in `source/utils/Options.mc`; `make
@@ -36,11 +38,32 @@ check-settings` holds the design, the watch's menu, the phone's screen and the p
 and to the one permission the face asks for (`Positioning`), and `make check-lite` proves that Lite's
 release build does not depend on any Premium-only file.
 
+## The development build
+
+It draws the same face, and has two more rows in its menu on the watch (the face's *Customize*): an
+*Edition* switch, and *Figures*, on at first, which draws a page of measurements in the face's place while
+the watch is awake. They answer what only a watch can
+(wkusnierczyk/garmin-panorama-time#8):
+
+| Line | What it says |
+|:--|:--|
+| `awake`, `always-on` | updates / those without a heading / those where it had turned by a degree |
+| `woke`, `moved` | the heading when the wrist came up, and how long until it changed |
+| `fix`, `age` | the last known position, its quality (1 is *last known*) and its age |
+| `height` | the fix's, and the barometer's now |
+| `update` | milliseconds for the last update, and the longest |
+| `apart`, `sky` | the shortest time between two updates; updates and milliseconds awake for the last skyline |
+| `memory` | used, and all |
+
+They are kept while the same build is installed. The build also logs waking, sleeping with the counts so
+far, the heading's first move and each skyline to `GARMIN/Apps/LOGS/PanoramaTimeDev.TXT`,
+which `make sideload` creates, as the watch writes no log without it.
+
 ## CI
 
 `.github/workflows/build.yml` runs on every push to `main` and `dev-*` and on every pull request: the
-checks, both editions for every screen size, both store bundles, and each edition's tests on three
-watches. It runs in `ghcr.io/wkusnierczyk/connectiq-tester`, a private image with the SDK and the device
+checks, the two editions and the development build for every screen size, both store bundles, and the
+three builds' tests on three watches. It runs in `ghcr.io/wkusnierczyk/connectiq-tester`, a private image with the SDK and the device
 definitions, which has to grant this repository read access.
 
 ## Releases
@@ -68,6 +91,7 @@ Uploading a bundle to the Connect IQ store is done by hand, and publishes at onc
 | `design/` | the design record and the browser simulator |
 | `source/` | the face; the arithmetic in `source/utils/`, its tests in `source/tests/` |
 | `premium/` | what only Premium has |
+| `dev/` | what only the development build has |
 | `resources/`, `resources-round-*/` | strings, properties, drawables, the terrain, and the fonts for each screen |
 | `capture/`, `graphics.jungle` | the build that takes pictures: a fixed time, place and heading |
 | `tools/` | the checks and generators `make` runs |

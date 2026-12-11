@@ -1,0 +1,17 @@
+# The development build: one app to sideload, with a switch between Lite and Premium and a page of
+# figures. Layered over monkey.jungle, and always last:
+#
+#   monkeyc -f "monkey.jungle;dev.jungle" ...
+#
+# An app of its own (manifest-dev.xml), so it sits on a watch beside the store's. It is in no store.
+
+project.manifest = manifest-dev.xml
+
+# Everything Premium has, for the switch to turn on, and what only this build has.
+base.sourcePath = $(base.sourcePath);premium/source;dev/source
+
+# Appended, and this jungle last, for the reason lite.jungle gives. (:store) marks what both
+# editions have and this build replaces with a (:dev) declaration of its own.
+base.excludeAnnotations = $(base.excludeAnnotations);lite;premium;store
+
+base.resourcePath = $(base.resourcePath);premium/resources-base;dev/resources-base;dev/resources-stamp

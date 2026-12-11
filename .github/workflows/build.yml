@@ -1,7 +1,8 @@
 # Build and test verification, adapted from Heartrate Time's build.yml. Every push to main or a
 # dev-* release branch, and every pull request, runs the checks that need no SDK, compiles both
-# editions for one product per device family, exports both store bundles -- which builds every
-# product the manifests name -- and runs each edition's unit tests in the simulator.
+# editions and the development build for one product per device family, exports both store
+# bundles -- which builds every product the manifests name -- and runs the three builds' unit
+# tests in the simulator.
 #
 # The container jobs run in our own image, ghcr.io/wkusnierczyk/connectiq-tester: the SDK is a
 # public download, but the device definitions come from behind a Garmin sign-in, so they have to
@@ -97,7 +98,7 @@ jobs:
       # process substitution, the script's failure would be discarded and the step would pass
       # having built nothing. Every build runs even after one fails. </dev/null, so that nothing
       # make starts can swallow the rest of the list.
-      - name: Build both editions for one product per device family
+      - name: Build both editions and the development build for one product per device family
         shell: bash
         env:
           HOME: /root
@@ -107,7 +108,7 @@ jobs:
           echo "$devices"
           mkdir -p bin
           status=0
-          for edition in lite premium; do
+          for edition in lite premium dev; do
             while read -r family device; do
               echo "::group::$edition -- $family -- $device"
               make build EDITION="$edition" DEVICE="$device" SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key \
@@ -158,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [lite, premium]
+        edition: [lite, premium, dev]
         device: [epix2pro47mm, venu2s, fenix9pro51mm]
     # A hung monkeydo never returns, and GitHub's default would let it burn six hours.
     timeout-minutes: 15

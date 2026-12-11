@@ -17,7 +17,7 @@ class Face extends WatchUi.WatchFace {
     // Where the last known place is kept: the watch can forget it, across a restart for one.
     private const STORED = "place";
 
-    private var _asleep as Boolean = false;
+    protected var _asleep as Boolean = false;
     private var _settings as Settings;
     private var _haze as Haze;
     private var _fonts as Fonts or Null = null;
@@ -27,7 +27,7 @@ class Face extends WatchUi.WatchFace {
     private var _place as Place or Null = null;
     // The skyline drawn, and the one being worked out for a new place.
     private var _skyline as Skyline or Null = null;
-    private var _coming as Skyline or Null = null;
+    protected var _coming as Skyline or Null = null;
     private var _names as Array<String> = [] as Array<String>;
     // Which way the face looks, and whether the compass says so: without one it looks at the
     // highest of the skyline. Always-on keeps the last of them.
