@@ -19,3 +19,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+The licence above does not cover the typefaces and the bitmap fonts made from them, in
+resources/fonts/ and resources-round-*/fonts/: Copyright 2011 Canonical Ltd., under the Ubuntu Font
+Licence 1.0, resources/fonts/UFL-Ubuntu.txt.
