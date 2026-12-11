@@ -15,3 +15,4 @@ read `## X.Y.Z -- YYYY-MM-DD`, which `tools/release-notes.py` parses.
 - Premium's settings, in the phone app and on the watch: field of view, filled mountains or ridge lines,
   how distance is shaded, the haze, and the other summits' dots. An *About* page in both editions, with
   the version and the typefaces' licence.
+- The launcher icon: three ranges, the farthest in snow, its highest summit marked in amber.
