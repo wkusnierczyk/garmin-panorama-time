@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """The application id of a Connect IQ manifest, read one way for every tool here (wkusnierczyk/garmin-heartrate-time#39).
 
-make export's beta-id check, tools/export-beta.sh, tools/check-manifests.py and
-tools/check-dev-leak.py all need a manifest's id, and three parsers had drifted: a sed that
-took the last <iq:application, Python that took the first, and none that read a
-single-quoted id, which then passed every check unseen. This is the one parser:
+tools/check-manifests.py reads a manifest's id through it. In Heartrate Time, whose parser this
+is, three had drifted: a sed that took the last <iq:application, Python that took the first, and
+none that read a single-quoted id, which then passed every check unseen. This is the one parser:
 
   - the first <iq:application start tag, wherever its line breaks fall;
   - its id attribute, in double or single quotes, spaces allowed around the "=".
